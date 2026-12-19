@@ -2,6 +2,21 @@
 
 本项目遵循 [语义化版本 (SemVer)](https://semver.org/lang/zh-CN/) 规范。
 
+## [1.1.0] - 2026-12-19
+
+### 新增 / What's New
+- **中英双语界面（`中文 / English`） / Bilingual UI (English & Chinese)**：
+  - 顶栏新增语言切换按钮，首次启动自动检测系统语言，手动切换后自动保存偏好至 `localStorage`。
+  - 全量覆盖 `static/index.html`、`static/app.js` 与 `static/i18n.js` 中所有界面文案、工具提示、右键菜单、弹窗、Toast 提示、快捷键说明，以及默认标签与默认快捷目录/磁盘名称的英文显示映射。
+  - **一键智能整理**支持根据当前界面语言生成对应中文或英文分类子目录（如 `5-Star`、`Landscape`、`Green - Selects` 等）。
+  - Added full **English UI** with automatic OS/browser language detection, one-click `中文 / English` topbar switch (`localStorage` persisted), localized keyboard shortcuts guide, and English Smart Organize folder naming.
+- **英文文档与可视化展示 / Documentation & Visuals**：
+  - 新增完整英文版说明文档 [`README.en.md`](README.en.md)，中英文 README 顶部互链。
+  - 新增 15 秒实操演示动图（`docs/demo.gif`）、4 张功能界面截图（网格 / 列表 / 画廊 / 双击放大画面）以及 `1280×640` GitHub 社交预览图（`docs/social-preview.png`）。
+
+### 兼容性说明 / Data Compatibility
+- 保持 `%LOCALAPPDATA%\ReelCull` 本地数据目录与 SQLite 数据库结构完全不变，老版本升级后已有评分、标签、快捷目录与缓存无缝保留。 / `%LOCALAPPDATA%\ReelCull` directory structure and SQLite schema remain 100% unchanged for seamless upgrades.
+
 ## [1.0.1] - 2026-12-19
 
 ### 变更

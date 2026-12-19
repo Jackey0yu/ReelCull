@@ -1,11 +1,11 @@
 """Single source of truth for ReelCull version, copyright, and repository metadata."""
 
-__version__ = "1.0.1"
+__version__ = "1.1.0"
 
 APP_NAME = "ReelCull"
 APP_DISPLAY_NAME = "ReelCull 视频素材管理器"
 APP_SUBTITLE = "视频素材管家"
-APP_DESCRIPTION = "Windows 本地视频与图片素材高速预览、标记、筛选与归类整理软件"
+APP_DESCRIPTION = "Free Windows footage culling app: hover to preview, WASD + 1-5 to rate and organize clips. 免费开源视频素材审片工具。"
 AUTHOR = "Jackey0yu"
 COPYRIGHT = "Copyright (c) 2026 Jackey0yu"
 LICENSE_NAME = "MIT"

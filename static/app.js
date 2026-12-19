@@ -1,5 +1,7 @@
 /* ReelCull - Frontend Application */
 
+const { t, getLang, setLang, applyStaticI18n, displayTag, displayBookmark, displayDrive } = window.ReelI18n;
+
 const state = {
   currentFolder: "",
   breadcrumbs: [],
@@ -36,8 +38,8 @@ const state = {
   appInfo: {
     name: "ReelCull",
     display_name: "ReelCull 视频素材管理器",
-    version: "1.0.1",
-    description: "Windows 本地视频与图片素材高速管理软件",
+    version: "1.1.0",
+    description: "Free Windows footage culling app: hover to preview, WASD + 1-5 to rate and organize clips. 免费开源视频素材审片工具。",
     author: "Jackey0yu",
     copyright: "Copyright (c) 2026 Jackey0yu",
     license: "MIT",
@@ -166,7 +168,13 @@ function applyGalleryMediaSizing() {
   const resetBtn = $("btn-gal-zoom-reset");
   if (resetBtn) resetBtn.textContent = `${zoom}%`;
   const fitBtn = $("btn-gal-fit");
-  if (fitBtn) fitBtn.textContent = { contain: "适应", cover: "铺满", natural: "1:1" }[fit];
+  if (fitBtn) {
+    fitBtn.textContent = {
+      contain: t("gal.fitContain"),
+      cover: t("gal.fitCover"),
+      natural: t("gal.fitNatural"),
+    }[fit];
+  }
 }
 
 function applyInspMediaSizing() {
@@ -193,7 +201,7 @@ function applyInspMediaSizing() {
   const valBtn = $("btn-insp-zoom-reset");
   if (valBtn) valBtn.textContent = `${zoom}%`;
   const fitBtn = $("btn-insp-fit");
-  if (fitBtn) fitBtn.textContent = fit === "cover" ? "铺满" : "适应";
+  if (fitBtn) fitBtn.textContent = fit === "cover" ? t("gal.fitCover") : t("gal.fitContain");
 }
 
 function applyLightboxWindowGeometry() {
@@ -205,7 +213,7 @@ function applyLightboxWindowGeometry() {
   win.classList.toggle("floating", !isMax);
   document.body.classList.toggle("lb-max-open", state.lightboxOpen && isMax);
   if (modeBtn) {
-    modeBtn.textContent = isMax ? "🗗 自由窗口" : "🗖 全屏铺满";
+    modeBtn.textContent = isMax ? t("lb.winFloating") : t("lb.winMaximized");
   }
   if (!isMax) {
     const w = Math.max(480, Math.min(window.innerWidth - 24, Number(state.layout.lbW) || Math.round(window.innerWidth * 0.82)));
@@ -270,19 +278,45 @@ function applyLightboxMediaSizing() {
   if (resetBtn) resetBtn.textContent = `${zoom}%`;
   const fitBtn = $("btn-lb-fit-mode");
   if (fitBtn) {
-    fitBtn.textContent = { contain: "适应窗口", cover: "铺满画面", natural: "原始 1:1" }[fit];
+    fitBtn.textContent = {
+      contain: t("lb.fitContain"),
+      cover: t("lb.fitCover"),
+      natural: t("lb.fitNatural"),
+    }[fit];
   }
 }
 
 const COLOR_ORDER = { "": 0, red: 1, orange: 2, yellow: 3, green: 4, blue: 5, purple: 6 };
-const COLOR_META = {
-  red: { label: "红色 · 待删废片", hex: "#ef4444" },
-  orange: { label: "橙色 · 待修改", hex: "#f97316" },
-  yellow: { label: "黄色 · 待定", hex: "#eab308" },
-  green: { label: "绿色 · 精选可用", hex: "#10b981" },
-  blue: { label: "蓝色 · 已使用", hex: "#3b82f6" },
-  purple: { label: "紫色 · 重点素材", hex: "#a855f7" },
+const COLOR_HEX = {
+  red: "#ef4444",
+  orange: "#f97316",
+  yellow: "#eab308",
+  green: "#10b981",
+  blue: "#3b82f6",
+  purple: "#a855f7",
 };
+
+function getColorDesc(color) {
+  if (!color || !COLOR_HEX[color]) return "";
+  return t(`color.${color}Desc`);
+}
+
+function applyLanguageUI() {
+  applyStaticI18n();
+  document.title = `${t("app.displayName")} v${state.appInfo.version}`;
+  applyInspMediaSizing();
+  applyGalleryMediaSizing();
+  applyLightboxWindowGeometry();
+  applyLightboxMediaSizing();
+  updateUndoButton();
+  renderBookmarks();
+  renderTagFilterList();
+  renderFolderTree();
+  renderSubfoldersStrip();
+  applyFiltersAndRender();
+  renderInspectorMetaOnly();
+  if (state.lightboxOpen) renderLightbox();
+}
 
 const $ = (id) => document.getElementById(id);
 
@@ -364,7 +398,7 @@ async function api(url, opts = {}) {
   const resp = await fetch(url, init);
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok) {
-    throw new Error(data.error || `请求失败 (${resp.status})`);
+    throw new Error(data.error || t("err.requestFailed", { status: resp.status }));
   }
   return data;
 }
@@ -378,7 +412,7 @@ async function bootstrap() {
       state.appInfo = { ...state.appInfo, ...data.app };
       const vb = $("app-version-badge");
       if (vb) vb.textContent = `v${state.appInfo.version}`;
-      document.title = `${state.appInfo.display_name} v${state.appInfo.version}`;
+      document.title = `${t("app.displayName")} v${state.appInfo.version}`;
     }
     state.drives = data.drives || [];
     state.bookmarks = data.bookmarks || [];
@@ -390,7 +424,7 @@ async function bootstrap() {
     renderFolderTree();
     await openFolder(data.default_folder);
   } catch (err) {
-    toast(`初始化失败: ${err.message}`, "error");
+    toast(t("toast.initFail", { err: err.message }), "error");
   }
 }
 
@@ -460,7 +494,7 @@ async function openFolder(folderPath, preserveSelection = false) {
       }, 2200);
     }
   } catch (err) {
-    toast(`打开文件夹失败: ${err.message}`, "error");
+    toast(t("toast.openFolderFail", { err: err.message }), "error");
   }
 }
 
@@ -557,7 +591,7 @@ function updatePinFolderButton() {
   if (!btn) return;
   const pinned = Boolean(state.currentFolder && isBookmarked(state.currentFolder));
   btn.classList.toggle("pinned", pinned);
-  btn.title = pinned ? "已加入快捷目录（点击移出）" : "将当前文件夹添加到快捷目录";
+  btn.title = pinned ? t("topbar.pinnedTip") : t("topbar.pinTip");
 }
 
 function renderBookmarks() {
@@ -570,8 +604,8 @@ function renderBookmarks() {
     row.title = bm.path;
     row.innerHTML = `
       <span>📁</span>
-      <span class="bm-label">${escapeHtml(bm.label)}</span>
-      <button class="bm-rm" title="移除快捷目录">×</button>
+      <span class="bm-label">${escapeHtml(displayBookmark(bm.label))}</span>
+      <button class="bm-rm" title="${escapeHtml(t("sidebar.removeBookmarkTip"))}">×</button>
     `;
     row.onclick = (e) => {
       if (e.target.classList.contains("bm-rm")) return;
@@ -638,7 +672,7 @@ function buildTreeNode(node, isDrive = false) {
 
   const name = document.createElement("span");
   name.className = "tree-name";
-  name.textContent = node.name;
+  name.textContent = isDrive ? displayDrive(node.name) : node.name;
 
   row.appendChild(toggle);
   row.appendChild(icon);
@@ -681,7 +715,7 @@ function renderTagFilterList() {
     pill.className = `tag-pill ${state.filters.tag === tag.name ? "active" : ""}`;
     pill.innerHTML = `
       <span class="tag-dot" style="background:${escapeHtml(tag.color)}"></span>
-      <span>${escapeHtml(tag.name)}</span>
+      <span>${escapeHtml(displayTag(tag.name))}</span>
       <span class="tag-cnt">${tag.count || 0}</span>
     `;
     pill.onclick = () => {
@@ -691,7 +725,7 @@ function renderTagFilterList() {
     };
     pill.oncontextmenu = async (e) => {
       e.preventDefault();
-      if (confirm(`确定从标签库删除标签“${tag.name}”吗？（不会删除视频文件）`)) {
+      if (confirm(t("sidebar.deleteTagConfirm", { name: displayTag(tag.name) }))) {
         const res = await api(`/api/tags?name=${encodeURIComponent(tag.name)}`, { method: "DELETE" });
         state.tags = res.tags || [];
         if (state.filters.tag === tag.name) state.filters.tag = "";
@@ -824,7 +858,13 @@ function applyFiltersAndRender() {
   const totalVideos = list.filter((x) => x.kind === "video").length;
   const totalImages = list.filter((x) => x.kind === "image").length;
   const totalSize = list.reduce((acc, x) => acc + (x.size || 0), 0);
-  $("folder-stats").textContent = `显示 ${list.length} / ${state.assets.length} 个素材（视频 ${totalVideos} · 图片 ${totalImages} · 共 ${formatBytes(totalSize)}）`;
+  $("folder-stats").textContent = t("status.stats", {
+    shown: list.length,
+    total: state.assets.length,
+    videos: totalVideos,
+    images: totalImages,
+    size: formatBytes(totalSize),
+  });
 
   renderAssets();
   updateSelectionBar();
@@ -842,7 +882,7 @@ function renderSubfoldersStrip() {
   for (const sf of state.subfolders) {
     const chip = document.createElement("div");
     chip.className = "subfolder-chip";
-    chip.title = `双击或点击进入 ${sf.path}（也可拖拽素材到此移动）`;
+    chip.title = t("subfolder.tip", { path: sf.path });
     chip.innerHTML = `<span>📁</span><span>${escapeHtml(sf.name)}</span>${sf.media_count ? `<span class="tree-count">${sf.media_count}</span>` : ""}`;
     chip.onclick = () => openFolder(sf.path);
     chip.oncontextmenu = (e) => {
@@ -986,18 +1026,18 @@ function buildListHeader() {
     return state.sortDir === "asc" ? "▲" : "▼";
   };
   const timeField = state.sortBy === "ctime" ? "ctime" : "mtime";
-  const timeLabel = state.sortBy === "ctime" ? "创建时间" : "修改时间";
+  const timeLabel = state.sortBy === "ctime" ? t("list.ctime") : t("list.mtime");
 
   hdr.innerHTML = `
     <span></span>
-    <span>预览</span>
-    <button class="list-sort-btn ${state.sortBy === "name" ? "active" : ""}" data-sort="name" title="按文件名排序">文件名 ${arrow(["name"])}</button>
-    <button class="list-sort-btn ${state.sortBy === "mtime" || state.sortBy === "ctime" ? "active" : ""}" data-sort="${timeField}" title="按时间排序（下拉框可切换修改时间/创建时间）">${timeLabel} ${arrow(["mtime", "ctime"])}</button>
-    <span>规格</span>
-    <button class="list-sort-btn ${state.sortBy === "duration" ? "active" : ""}" data-sort="duration" title="按时长排序">时长 ${arrow(["duration"])}</button>
-    <button class="list-sort-btn ${state.sortBy === "size" ? "active" : ""}" data-sort="size" title="按文件大小排序">大小 ${arrow(["size"])}</button>
-    <button class="list-sort-btn ${state.sortBy === "rating" ? "active" : ""}" data-sort="rating" title="按评分排序">评分 ${arrow(["rating"])}</button>
-    <span>标签</span>
+    <span>${escapeHtml(t("list.preview"))}</span>
+    <button class="list-sort-btn ${state.sortBy === "name" ? "active" : ""}" data-sort="name" title="${escapeHtml(t("list.nameTip"))}">${escapeHtml(t("list.name"))} ${arrow(["name"])}</button>
+    <button class="list-sort-btn ${state.sortBy === "mtime" || state.sortBy === "ctime" ? "active" : ""}" data-sort="${timeField}" title="${escapeHtml(t("list.timeTip"))}">${escapeHtml(timeLabel)} ${arrow(["mtime", "ctime"])}</button>
+    <span>${escapeHtml(t("list.specs"))}</span>
+    <button class="list-sort-btn ${state.sortBy === "duration" ? "active" : ""}" data-sort="duration" title="${escapeHtml(t("list.durationTip"))}">${escapeHtml(t("list.duration"))} ${arrow(["duration"])}</button>
+    <button class="list-sort-btn ${state.sortBy === "size" ? "active" : ""}" data-sort="size" title="${escapeHtml(t("list.sizeTip"))}">${escapeHtml(t("list.size"))} ${arrow(["size"])}</button>
+    <button class="list-sort-btn ${state.sortBy === "rating" ? "active" : ""}" data-sort="rating" title="${escapeHtml(t("list.ratingTip"))}">${escapeHtml(t("list.rating"))} ${arrow(["rating"])}</button>
+    <span>${escapeHtml(t("list.tags"))}</span>
   `;
   hdr.querySelectorAll(".list-sort-btn").forEach((btn) => {
     btn.onclick = () => setSort(btn.dataset.sort, true);
@@ -1052,7 +1092,7 @@ function buildAssetCard(asset, idx) {
   card.dataset.path = asset.path;
 
   const starsStr = asset.rating > 0 ? "★".repeat(asset.rating) : "";
-  const durStr = asset.kind === "video" ? formatDuration(asset.duration) : "图片";
+  const durStr = asset.kind === "video" ? formatDuration(asset.duration) : t("kind.image");
   const rb = resBadge(asset);
 
   card.innerHTML = `
@@ -1076,7 +1116,7 @@ function buildAssetCard(asset, idx) {
       </div>
       ${
         asset.tags && asset.tags.length
-          ? `<div class="card-tags">${asset.tags.slice(0, 3).map((t) => `<span class="mini-tag">${escapeHtml(t)}</span>`).join("")}</div>`
+          ? `<div class="card-tags">${asset.tags.slice(0, 3).map((tagName) => `<span class="mini-tag">${escapeHtml(displayTag(tagName))}</span>`).join("")}</div>`
           : ""
       }
     </div>
@@ -1173,7 +1213,7 @@ function buildListRow(asset, idx) {
   row.dataset.path = asset.path;
   row.draggable = true;
   const shownTime = state.sortBy === "ctime" ? formatDate(asset.ctime) : formatDate(asset.mtime);
-  const timeTitle = `修改时间: ${formatDate(asset.mtime)}\n创建时间: ${formatDate(asset.ctime)}`;
+  const timeTitle = t("list.timeTooltip", { mtime: formatDate(asset.mtime), ctime: formatDate(asset.ctime) });
   row.innerHTML = `
     <input type="checkbox" ${selected ? "checked" : ""} />
     <img class="list-thumb" src="${thumbUrl(asset.path, asset.mtime)}" loading="lazy" alt="" />
@@ -1184,10 +1224,10 @@ function buildListRow(asset, idx) {
     </div>
     <div class="muted list-time-cell" title="${escapeHtml(timeTitle)}">${escapeHtml(shownTime)}</div>
     <div class="muted">${asset.width ? `${asset.width}×${asset.height}` : "-"}</div>
-    <div class="muted">${asset.kind === "video" ? formatDuration(asset.duration) || "-" : "图片"}</div>
+    <div class="muted">${asset.kind === "video" ? formatDuration(asset.duration) || "-" : escapeHtml(t("kind.image"))}</div>
     <div class="muted">${formatBytes(asset.size)}</div>
     <div class="card-stars">${asset.rating ? "★".repeat(asset.rating) : "-"}</div>
-    <div class="card-tags">${(asset.tags || []).slice(0, 2).map((t) => `<span class="mini-tag">${escapeHtml(t)}</span>`).join("")}</div>
+    <div class="card-tags">${(asset.tags || []).slice(0, 2).map((tagName) => `<span class="mini-tag">${escapeHtml(displayTag(tagName))}</span>`).join("")}</div>
   `;
 
   row.querySelector("input").addEventListener("click", (e) => {
@@ -1308,7 +1348,7 @@ function updateSelectionBar() {
   const count = state.selectedPaths.size;
   const bar = $("selection-bar");
   bar.classList.toggle("hidden", count === 0);
-  $("sel-count").textContent = `已选 ${count} 项`;
+  $("sel-count").textContent = t("sel.count", { count });
 }
 
 function getActiveAsset() {
@@ -1385,9 +1425,9 @@ function renderInspectorMetaOnly() {
   const multi = state.selectedPaths.size > 1;
 
   $("insp-multi-badge").classList.toggle("hidden", !multi);
-  $("insp-multi-badge").textContent = `批量编辑 ${state.selectedPaths.size} 项`;
+  $("insp-multi-badge").textContent = t("insp.multiEdit", { count: state.selectedPaths.size });
   $("insp-title").textContent = asset.name;
-  $("insp-subinfo").textContent = `${asset.kind === "video" ? "视频" : "图片"} · ${formatBytes(asset.size)}${
+  $("insp-subinfo").textContent = `${asset.kind === "video" ? t("kind.video") : t("kind.image")} · ${formatBytes(asset.size)}${
     asset.width ? ` · ${asset.width}×${asset.height}` : ""
   }${asset.duration ? ` · ${formatDuration(asset.duration)}` : ""}`;
 
@@ -1399,7 +1439,7 @@ function renderInspectorMetaOnly() {
   // Favorite
   const favBtn = $("btn-insp-fav");
   favBtn.classList.toggle("active", asset.favorite);
-  favBtn.textContent = asset.favorite ? "★ 已收藏" : "☆ 收藏";
+  favBtn.textContent = asset.favorite ? t("insp.faved") : t("insp.fav");
 
   // Colors
   $("insp-colors")
@@ -1416,7 +1456,7 @@ function renderInspectorMetaOnly() {
     const active = assigned.has(t.name);
     const pill = document.createElement("button");
     pill.className = `tag-pill ${active ? "active" : ""}`;
-    pill.innerHTML = `<span class="tag-dot" style="background:${escapeHtml(t.color)}"></span><span>${escapeHtml(t.name)}</span>`;
+    pill.innerHTML = `<span class="tag-dot" style="background:${escapeHtml(t.color)}"></span><span>${escapeHtml(displayTag(t.name))}</span>`;
     pill.onclick = () => {
       if (active) updateSelectedMeta({ remove_tags: [t.name] });
       else updateSelectedMeta({ add_tags: [t.name] });
@@ -1433,17 +1473,22 @@ function renderInspectorMetaOnly() {
 
   // Tech metadata
   const dl = $("insp-meta-dl");
+  const oriMap = {
+    landscape: t("ori.landscape"),
+    portrait: t("ori.portrait"),
+    square: t("ori.square"),
+  };
   const rows = [
-    ["文件类型", asset.ext.toUpperCase().replace(".", "") || asset.kind],
-    ["分辨率", asset.width ? `${asset.width} × ${asset.height} (${{ landscape: "横屏", portrait: "竖屏", square: "方形" }[asset.orientation] || "-"})` : "-"],
-    ["时长", asset.kind === "video" ? (asset.duration ? `${asset.duration.toFixed(1)} 秒 (${formatDuration(asset.duration)})` : "-") : "-"],
-    ["帧率 / 编码", asset.kind === "video" ? `${asset.fps ? asset.fps + " fps" : "-"} / ${asset.codec || "-"}` : asset.codec || "-"],
-    ["文件大小", formatBytes(asset.size)],
-    ["创建时间", formatDate(asset.ctime)],
-    ["修改时间", formatDate(asset.mtime)],
-    ["完整路径", asset.path],
+    [t("meta.type"), asset.ext.toUpperCase().replace(".", "") || asset.kind],
+    [t("meta.resolution"), asset.width ? `${asset.width} × ${asset.height} (${oriMap[asset.orientation] || "-"})` : "-"],
+    [t("meta.duration"), asset.kind === "video" ? (asset.duration ? t("meta.durationFmt", { sec: asset.duration.toFixed(1), mmss: formatDuration(asset.duration) }) : "-") : "-"],
+    [t("meta.fpsCodec"), asset.kind === "video" ? `${asset.fps ? asset.fps + " fps" : "-"} / ${asset.codec || "-"}` : asset.codec || "-"],
+    [t("meta.size"), formatBytes(asset.size)],
+    [t("meta.ctime"), formatDate(asset.ctime)],
+    [t("meta.mtime"), formatDate(asset.mtime)],
+    [t("meta.fullPath"), asset.path],
   ];
-  dl.innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${escapeHtml(v)}</dd>`).join("");
+  dl.innerHTML = rows.map(([k, v]) => `<dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd>`).join("");
 }
 
 function renderStarPicker(container, value, onSelect) {
@@ -1452,7 +1497,7 @@ function renderStarPicker(container, value, onSelect) {
     const b = document.createElement("button");
     b.className = `star-btn ${i <= value ? "on" : ""}`;
     b.textContent = "★";
-    b.title = `${i} 星（再次点击清除）`;
+    b.title = t("insp.starTip", { n: i });
     b.onclick = () => onSelect(i);
     container.appendChild(b);
   }
@@ -1489,7 +1534,7 @@ async function updateSelectedMeta(patch) {
       renderInspectorMetaOnly();
     }
   } catch (err) {
-    toast(`更新标记失败: ${err.message}`, "error");
+    toast(t("toast.metaFail", { err: err.message }), "error");
   }
 }
 
@@ -1578,7 +1623,7 @@ function renderLightbox() {
 
   const fav = $("btn-lb-fav");
   fav.classList.toggle("active", asset.favorite);
-  fav.textContent = asset.favorite ? "★ 已收藏" : "☆ 收藏";
+  fav.textContent = asset.favorite ? t("insp.faved") : t("insp.fav");
 
   $("lb-colors")
     .querySelectorAll(".color-chip")
@@ -1587,15 +1632,15 @@ function renderLightbox() {
   const qtags = $("lb-quick-tags");
   qtags.innerHTML = "";
   const assigned = new Set(asset.tags || []);
-  const tagColorMap = new Map(state.tags.map((t) => [t.name, t.color]));
-  for (const t of state.tags) {
-    const active = assigned.has(t.name);
+  const tagColorMap = new Map(state.tags.map((tItem) => [tItem.name, tItem.color]));
+  for (const tagItem of state.tags) {
+    const active = assigned.has(tagItem.name);
     const btn = document.createElement("button");
     btn.className = `tag-pill ${active ? "active" : ""}`;
-    btn.innerHTML = `<span class="tag-dot" style="background:${escapeHtml(t.color)}"></span><span>${escapeHtml(t.name)}</span>`;
+    btn.innerHTML = `<span class="tag-dot" style="background:${escapeHtml(tagItem.color)}"></span><span>${escapeHtml(displayTag(tagItem.name))}</span>`;
     btn.onclick = () => {
-      if (active) updateSelectedMeta({ remove_tags: [t.name] });
-      else updateSelectedMeta({ add_tags: [t.name] });
+      if (active) updateSelectedMeta({ remove_tags: [tagItem.name] });
+      else updateSelectedMeta({ add_tags: [tagItem.name] });
     };
     qtags.appendChild(btn);
   }
@@ -1606,22 +1651,23 @@ function renderLightbox() {
     const primaryBadges = [];
     if (asset.rating > 0) {
       primaryBadges.push(
-        `<span class="lb-mark-badge star-badge">${"★".repeat(asset.rating)} ${asset.rating}星</span>`
+        `<span class="lb-mark-badge star-badge">${escapeHtml(t("lb.hudStars", { stars: "★".repeat(asset.rating), n: asset.rating }))}</span>`
       );
     }
     if (asset.favorite) {
-      primaryBadges.push(`<span class="lb-mark-badge fav-badge">★ 已收藏</span>`);
+      primaryBadges.push(`<span class="lb-mark-badge fav-badge">${escapeHtml(t("lb.hudFav"))}</span>`);
     }
-    if (asset.color_label && COLOR_META[asset.color_label]) {
-      const cm = COLOR_META[asset.color_label];
+    if (asset.color_label && COLOR_HEX[asset.color_label]) {
+      const hex = COLOR_HEX[asset.color_label];
+      const lbl = getColorDesc(asset.color_label);
       primaryBadges.push(
-        `<span class="lb-mark-badge" style="border-color:${cm.hex}"><span class="tag-dot" style="background:${cm.hex}"></span><span>${escapeHtml(cm.label)}</span></span>`
+        `<span class="lb-mark-badge" style="border-color:${hex}"><span class="tag-dot" style="background:${hex}"></span><span>${escapeHtml(lbl)}</span></span>`
       );
     }
 
     const tagBadges = (asset.tags || []).map((tName) => {
       const col = tagColorMap.get(tName) || "#6366f1";
-      return `<span class="lb-mark-badge"><span class="tag-dot" style="background:${escapeHtml(col)}"></span><span>${escapeHtml(tName)}</span></span>`;
+      return `<span class="lb-mark-badge"><span class="tag-dot" style="background:${escapeHtml(col)}"></span><span>${escapeHtml(displayTag(tName))}</span></span>`;
     });
 
     const parts = [];
@@ -1635,7 +1681,7 @@ function renderLightbox() {
       parts.push(`<div class="lb-mark-note">📝 ${escapeHtml(asset.notes.trim())}</div>`);
     }
     if (!parts.length) {
-      parts.push(`<div class="lb-mark-row"><span class="lb-mark-badge empty-badge">无标记</span></div>`);
+      parts.push(`<div class="lb-mark-row"><span class="lb-mark-badge empty-badge">${escapeHtml(t("lb.hudNone"))}</span></div>`);
     }
     hud.innerHTML = parts.join("");
   }
@@ -1677,7 +1723,7 @@ function updateUndoButton() {
   const btn = $("btn-undo");
   if (state.lastUndo) {
     btn.classList.remove("hidden");
-    btn.title = `撤销：${state.lastUndo.description}`;
+    btn.title = t("topbar.undoDescTip", { desc: state.lastUndo.description });
   } else {
     btn.classList.add("hidden");
   }
@@ -1693,11 +1739,11 @@ async function executeMove(paths, destDir) {
     updateUndoButton();
     const movedCnt = (res.moved || []).length;
     if (movedCnt > 0) {
-      toast(`已移动 ${movedCnt} 个素材到 ${destDir}`, "success");
+      toast(t("toast.moved", { count: movedCnt, dest: destDir }), "success");
     } else if (res.errors && res.errors.length) {
-      toast(`移动失败: ${res.errors[0].error}`, "error");
+      toast(t("toast.moveFail", { err: res.errors[0].error }), "error");
     } else {
-      toast("素材已在目标文件夹中");
+      toast(t("toast.alreadyInDest"));
     }
     state.treeCache.delete(normKey(state.currentFolder));
     state.treeCache.delete(normKey(destDir));
@@ -1711,7 +1757,7 @@ async function executeMove(paths, destDir) {
       }
     }
   } catch (err) {
-    toast(`移动失败: ${err.message}`, "error");
+    toast(t("toast.moveFail", { err: err.message }), "error");
   }
 }
 
@@ -1721,11 +1767,11 @@ async function executeCopy(paths, destDir) {
       method: "POST",
       body: { paths, dest_dir: destDir },
     });
-    toast(`已复制 ${(res.copied || []).length} 个素材到 ${destDir}`, "success");
+    toast(t("toast.copied", { count: (res.copied || []).length, dest: destDir }), "success");
     state.treeCache.delete(normKey(destDir));
     await openFolder(state.currentFolder, true);
   } catch (err) {
-    toast(`复制失败: ${err.message}`, "error");
+    toast(t("toast.copyFail", { err: err.message }), "error");
   }
 }
 
@@ -1751,15 +1797,15 @@ function closeModal() {
 function openMoveCopyModal(paths, isCopy = false) {
   if (!paths.length) return;
   let chosenDest = state.currentFolder;
-  const title = isCopy ? `复制 ${paths.length} 个素材到...` : `移动 ${paths.length} 个素材到...`;
+  const title = isCopy ? t("mc.titleCopy", { count: paths.length }) : t("mc.titleMove", { count: paths.length });
 
   const candidates = [];
   for (const sf of state.subfolders) {
-    candidates.push({ label: `📁 当前子文件夹 / ${sf.name}`, path: sf.path });
+    candidates.push({ label: t("mc.subLabel", { name: sf.name }), path: sf.path });
   }
   for (const bm of state.bookmarks) {
     if (!candidates.some((c) => normKey(c.path) === normKey(bm.path))) {
-      candidates.push({ label: `📌 ${bm.label}`, path: bm.path });
+      candidates.push({ label: `📌 ${displayBookmark(bm.label)}`, path: bm.path });
     }
   }
 
@@ -1774,29 +1820,29 @@ function openMoveCopyModal(paths, isCopy = false) {
     title,
     `
       <div class="form-row">
-        <label>目标文件夹路径（可直接输入或从下方快速选择）</label>
+        <label>${escapeHtml(t("mc.destLabel"))}</label>
         <input id="mc-dest-input" class="form-input" value="${escapeHtml(chosenDest)}" />
       </div>
       <div class="form-row">
-        <label>或在当前目录下新建子文件夹并归类：</label>
+        <label>${escapeHtml(t("mc.newSubLabel"))}</label>
         <div style="display:flex;gap:6px">
-          <input id="mc-new-sub" class="form-input" placeholder="例如：精选镜头 / 废片 / 已发布" />
-          <button id="btn-mc-use-sub" class="btn btn-secondary">设为目标</button>
+          <input id="mc-new-sub" class="form-input" placeholder="${escapeHtml(t("mc.newSubPlaceholder"))}" />
+          <button id="btn-mc-use-sub" class="btn btn-secondary">${escapeHtml(t("mc.useSubBtn"))}</button>
         </div>
       </div>
       <div class="form-row">
-        <label>快速选择目录</label>
-        <div class="dest-list" id="mc-dest-list">${listHtml || '<div class="muted" style="padding:8px">当前目录下暂无子文件夹，可在上方输入新建子文件夹名</div>'}</div>
+        <label>${escapeHtml(t("mc.quickPickLabel"))}</label>
+        <div class="dest-list" id="mc-dest-list">${listHtml || `<div class="muted" style="padding:8px">${escapeHtml(t("mc.noSubfolders"))}</div>`}</div>
       </div>
     `,
     [
-      { text: "取消", onClick: closeModal },
+      { text: t("btn.cancel"), onClick: closeModal },
       {
-        text: isCopy ? "确认复制" : "确认移动",
+        text: isCopy ? t("mc.confirmCopy") : t("mc.confirmMove"),
         cls: "btn-primary",
         onClick: async () => {
           const dest = $("mc-dest-input").value.trim();
-          if (!dest) return toast("请输入目标文件夹路径", "error");
+          if (!dest) return toast(t("mc.needDest"), "error");
           closeModal();
           if (isCopy) await executeCopy(paths, dest);
           else await executeMove(paths, dest);
@@ -1830,22 +1876,22 @@ function openDeleteModal(paths) {
     .map((p) => p.split(/[\\/]/).pop())
     .map((n) => `<li>${escapeHtml(n)}</li>`)
     .join("");
-  const more = paths.length > 6 ? `<li class="muted">... 及其他 ${paths.length - 6} 个文件</li>` : "";
+  const more = paths.length > 6 ? `<li class="muted">${escapeHtml(t("del.more", { count: paths.length - 6 }))}</li>` : "";
 
   showModal(
-    `删除 ${paths.length} 个素材`,
+    t("del.title", { count: paths.length }),
     `
-      <div>确定删除以下素材吗？默认将安全移入 <strong>Windows 回收站</strong>（可随时从回收站恢复）。</div>
+      <div>${t("del.descHtml")}</div>
       <ul style="margin:4px 0;padding-left:20px;max-height:150px;overflow:auto">${sampleNames}${more}</ul>
       <label class="checkbox-inline" style="color:#fca5a5">
         <input type="checkbox" id="chk-perm-delete" />
-        <span>永久删除（不经过回收站，不可恢复）</span>
+        <span>${escapeHtml(t("del.permanent"))}</span>
       </label>
     `,
     [
-      { text: "取消", onClick: closeModal },
+      { text: t("btn.cancel"), onClick: closeModal },
       {
-        text: "确认删除",
+        text: t("del.confirm"),
         cls: "btn-danger",
         onClick: async () => {
           const perm = $("chk-perm-delete").checked;
@@ -1858,10 +1904,10 @@ function openDeleteModal(paths) {
             });
             const delCnt = (res.deleted || []).length;
             if (delCnt > 0) {
-              toast(perm ? `已永久删除 ${delCnt} 个素材` : `已将 ${delCnt} 个素材移入回收站`, "success");
+              toast(perm ? t("toast.deletedPerm", { count: delCnt }) : t("toast.deletedTrash", { count: delCnt }), "success");
             }
             if (res.errors && res.errors.length) {
-              toast(`部分删除失败: ${res.errors[0].error}`, "error");
+              toast(t("toast.deletePartialFail", { err: res.errors[0].error }), "error");
             }
             await openFolder(state.currentFolder);
             if (state.lightboxOpen) {
@@ -1874,7 +1920,7 @@ function openDeleteModal(paths) {
               }
             }
           } catch (err) {
-            toast(`删除失败: ${err.message}`, "error");
+            toast(t("toast.deleteFail", { err: err.message }), "error");
           }
         },
       },
@@ -1885,17 +1931,17 @@ function openDeleteModal(paths) {
 function openRenameSingleModal(asset) {
   if (!asset) return;
   showModal(
-    "重命名素材",
+    t("ren.title"),
     `
       <div class="form-row">
-        <label>新文件名（保留扩展名，或只改前缀自动保留原扩展名）</label>
+        <label>${escapeHtml(t("ren.label"))}</label>
         <input id="ren-single-input" class="form-input" value="${escapeHtml(asset.name)}" />
       </div>
     `,
     [
-      { text: "取消", onClick: closeModal },
+      { text: t("btn.cancel"), onClick: closeModal },
       {
-        text: "确认改名",
+        text: t("ren.confirm"),
         cls: "btn-primary",
         onClick: async () => {
           const newName = $("ren-single-input").value.trim();
@@ -1908,7 +1954,7 @@ function openRenameSingleModal(asset) {
             });
             state.lastUndo = res.last_undo || null;
             updateUndoButton();
-            toast("重命名成功", "success");
+            toast(t("toast.renamed"), "success");
             await openFolder(state.currentFolder);
             if (res.to) {
               state.selectedPaths.add(res.to);
@@ -1917,7 +1963,7 @@ function openRenameSingleModal(asset) {
               renderInspector();
             }
           } catch (err) {
-            toast(`重命名失败: ${err.message}`, "error");
+            toast(t("toast.renameFail", { err: err.message }), "error");
           }
         },
       },
@@ -1929,26 +1975,26 @@ function openRenameSingleModal(asset) {
 function openBatchRenameModal(paths) {
   if (!paths.length) return;
   showModal(
-    `批量重命名 (${paths.length} 个素材)`,
+    t("br.title", { count: paths.length }),
     `
       <div class="form-row">
-        <label>重命名模式</label>
+        <label>${escapeHtml(t("br.modeLabel"))}</label>
         <select id="br-mode" class="form-input">
-          <option value="prefix_suffix">添加前缀 / 后缀</option>
-          <option value="replace">查找并替换文字</option>
-          <option value="sequence">统一名称 + 编号排序</option>
+          <option value="prefix_suffix">${escapeHtml(t("br.modePrefixSuffix"))}</option>
+          <option value="replace">${escapeHtml(t("br.modeReplace"))}</option>
+          <option value="sequence">${escapeHtml(t("br.modeSequence"))}</option>
         </select>
       </div>
       <div id="br-fields"></div>
       <div class="form-row">
-        <label>重命名预览</label>
+        <label>${escapeHtml(t("br.previewLabel"))}</label>
         <div id="br-preview" style="max-height:200px;overflow:auto;border:1px solid var(--border);border-radius:6px"></div>
       </div>
     `,
     [
-      { text: "取消", onClick: closeModal },
+      { text: t("btn.cancel"), onClick: closeModal },
       {
-        text: "执行批量重命名",
+        text: t("br.confirm"),
         cls: "btn-primary",
         onClick: async () => {
           const payload = collectBatchRenamePayload(paths, false);
@@ -1957,10 +2003,10 @@ function openBatchRenameModal(paths) {
             const res = await api("/api/ops/batch-rename", { method: "POST", body: payload });
             state.lastUndo = res.last_undo || null;
             updateUndoButton();
-            toast(`已批量重命名 ${(res.renamed || []).length} 个素材`, "success");
+            toast(t("toast.batchRenamed", { count: (res.renamed || []).length }), "success");
             await openFolder(state.currentFolder);
           } catch (err) {
-            toast(`批量重命名失败: ${err.message}`, "error");
+            toast(t("toast.batchRenameFail", { err: err.message }), "error");
           }
         },
       },
@@ -1973,23 +2019,23 @@ function openBatchRenameModal(paths) {
     if (mode === "prefix_suffix") {
       f.innerHTML = `
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-          <div class="form-row"><label>前缀</label><input id="br-prefix" class="form-input" placeholder="如：精选_" /></div>
-          <div class="form-row"><label>后缀</label><input id="br-suffix" class="form-input" placeholder="如：_v1" /></div>
+          <div class="form-row"><label>${escapeHtml(t("br.prefix"))}</label><input id="br-prefix" class="form-input" placeholder="${escapeHtml(t("br.prefixPh"))}" /></div>
+          <div class="form-row"><label>${escapeHtml(t("br.suffix"))}</label><input id="br-suffix" class="form-input" placeholder="${escapeHtml(t("br.suffixPh"))}" /></div>
         </div>
       `;
     } else if (mode === "replace") {
       f.innerHTML = `
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-          <div class="form-row"><label>查找内容</label><input id="br-find" class="form-input" placeholder="要替换的字符" /></div>
-          <div class="form-row"><label>替换为</label><input id="br-replace" class="form-input" placeholder="留空表示删除" /></div>
+          <div class="form-row"><label>${escapeHtml(t("br.find"))}</label><input id="br-find" class="form-input" placeholder="${escapeHtml(t("br.findPh"))}" /></div>
+          <div class="form-row"><label>${escapeHtml(t("br.replace"))}</label><input id="br-replace" class="form-input" placeholder="${escapeHtml(t("br.replacePh"))}" /></div>
         </div>
       `;
     } else {
       f.innerHTML = `
         <div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px">
-          <div class="form-row"><label>基础名称</label><input id="br-base" class="form-input" value="素材" /></div>
-          <div class="form-row"><label>起始编号</label><input id="br-start" type="number" class="form-input" value="1" /></div>
-          <div class="form-row"><label>位数</label><input id="br-pad" type="number" class="form-input" value="3" min="1" max="6" /></div>
+          <div class="form-row"><label>${escapeHtml(t("br.base"))}</label><input id="br-base" class="form-input" value="${escapeHtml(t("br.baseDefault"))}" /></div>
+          <div class="form-row"><label>${escapeHtml(t("br.start"))}</label><input id="br-start" type="number" class="form-input" value="1" /></div>
+          <div class="form-row"><label>${escapeHtml(t("br.pad"))}</label><input id="br-pad" type="number" class="form-input" value="3" min="1" max="6" /></div>
         </div>
       `;
     }
@@ -2003,12 +2049,12 @@ function openBatchRenameModal(paths) {
       const res = await api("/api/ops/batch-rename", { method: "POST", body: payload });
       const plan = res.plan || [];
       if (!plan.length) {
-        $("br-preview").innerHTML = `<div class="muted" style="padding:10px">暂无文件名变化</div>`;
+        $("br-preview").innerHTML = `<div class="muted" style="padding:10px">${escapeHtml(t("br.noChanges"))}</div>`;
         return;
       }
       $("br-preview").innerHTML = `
         <table class="preview-table">
-          <thead><tr><th>原文件名</th><th>新文件名</th></tr></thead>
+          <thead><tr><th>${escapeHtml(t("br.colOld"))}</th><th>${escapeHtml(t("br.colNew"))}</th></tr></thead>
           <tbody>
             ${plan.slice(0, 40).map((p) => `<tr><td>${escapeHtml(p.old_name)}</td><td style="color:#93c5fd">${escapeHtml(p.new_name)}</td></tr>`).join("")}
           </tbody>
@@ -2033,7 +2079,7 @@ function collectBatchRenamePayload(paths, dryRun) {
     suffix: $("br-suffix") ? $("br-suffix").value : "",
     find: $("br-find") ? $("br-find").value : "",
     replace: $("br-replace") ? $("br-replace").value : "",
-    base_name: $("br-base") ? $("br-base").value : "素材",
+    base_name: $("br-base") ? $("br-base").value : t("br.baseDefault"),
     start_num: $("br-start") ? Number($("br-start").value || 1) : 1,
     pad: $("br-pad") ? Number($("br-pad").value || 3) : 3,
   };
@@ -2041,31 +2087,33 @@ function collectBatchRenamePayload(paths, dryRun) {
 
 function openSmartOrganizeModal() {
   const scopePaths = state.selectedPaths.size ? [...state.selectedPaths] : null;
-  const scopeDesc = scopePaths ? `仅整理已选的 ${scopePaths.length} 个素材` : `整理当前文件夹全部 ${state.assets.length} 个直接素材`;
+  const scopeDesc = scopePaths
+    ? t("org.scopeSelected", { count: scopePaths.length })
+    : t("org.scopeAll", { count: state.assets.length });
 
   showModal(
-    "✨ 一键智能整理素材",
+    t("org.title"),
     `
-      <div class="muted">范围：${scopeDesc}（将在当前文件夹内自动创建对应子文件夹，操作支持一键撤销）</div>
+      <div class="muted">${escapeHtml(t("org.scopeHint", { scope: scopeDesc }))}</div>
       <div class="form-row">
-        <label>选择归类整理规则</label>
+        <label>${escapeHtml(t("org.ruleLabel"))}</label>
         <select id="org-strategy" class="form-input">
-          <option value="date_month">按修改月份归类 (YYYY-MM)</option>
-          <option value="date_day">按修改日期归类 (YYYY-MM-DD)</option>
-          <option value="orientation">按画幅方向归类 (横屏素材 / 竖屏素材 / 方形素材)</option>
-          <option value="rating">按星级评分归类 (5星素材 / 4星素材 / 未评分)</option>
-          <option value="color">按颜色标记归类 (绿色-精选可用 / 红色-待删废片 ...)</option>
-          <option value="tag">按主标签归类</option>
-          <option value="media_type">按媒体类型归类 (视频素材 / 图片素材)</option>
+          <option value="date_month">${escapeHtml(t("org.ruleDateMonth"))}</option>
+          <option value="date_day">${escapeHtml(t("org.ruleDateDay"))}</option>
+          <option value="orientation">${escapeHtml(t("org.ruleOrientation"))}</option>
+          <option value="rating">${escapeHtml(t("org.ruleRating"))}</option>
+          <option value="color">${escapeHtml(t("org.ruleColor"))}</option>
+          <option value="tag">${escapeHtml(t("org.ruleTag"))}</option>
+          <option value="media_type">${escapeHtml(t("org.ruleMediaType"))}</option>
         </select>
       </div>
       <div id="org-summary" class="muted"></div>
       <div id="org-preview" style="max-height:240px;overflow:auto;border:1px solid var(--border);border-radius:6px"></div>
     `,
     [
-      { text: "取消", onClick: closeModal },
+      { text: t("btn.cancel"), onClick: closeModal },
       {
-        text: "开始智能整理",
+        text: t("org.confirm"),
         cls: "btn-primary",
         onClick: async () => {
           const strategy = $("org-strategy").value;
@@ -2077,16 +2125,17 @@ function openSmartOrganizeModal() {
                 folder: state.currentFolder,
                 paths: scopePaths,
                 strategy,
+                lang: getLang(),
                 dry_run: false,
               },
             });
             state.lastUndo = res.last_undo || null;
             updateUndoButton();
-            toast(`整理完成：已归类移动 ${(res.moved || []).length} 个素材（可点击顶部“撤销”还原）`, "success");
+            toast(t("toast.organized", { count: (res.moved || []).length }), "success");
             state.treeCache.delete(normKey(state.currentFolder));
             await openFolder(state.currentFolder);
           } catch (err) {
-            toast(`智能整理失败: ${err.message}`, "error");
+            toast(t("toast.organizeFail", { err: err.message }), "error");
           }
         },
       },
@@ -2095,22 +2144,24 @@ function openSmartOrganizeModal() {
 
   const loadPreview = async () => {
     const strategy = $("org-strategy").value;
-    $("org-preview").innerHTML = `<div class="muted" style="padding:10px">正在生成整理预览...</div>`;
+    $("org-preview").innerHTML = `<div class="muted" style="padding:10px">${escapeHtml(t("org.loadingPreview"))}</div>`;
     try {
       const res = await api("/api/ops/organize", {
         method: "POST",
-        body: { folder: state.currentFolder, paths: scopePaths, strategy, dry_run: true },
+        body: { folder: state.currentFolder, paths: scopePaths, strategy, lang: getLang(), dry_run: true },
       });
       const plan = res.plan || [];
-      const sumParts = Object.entries(res.summary || {}).map(([k, v]) => `${k}: ${v}个`);
-      $("org-summary").textContent = sumParts.length ? `分组统计：${sumParts.join("  |  ")}` : "没有需要移动的文件";
+      const sumParts = Object.entries(res.summary || {}).map(([k, v]) => t("org.summaryItem", { bucket: k, count: v }));
+      $("org-summary").textContent = sumParts.length
+        ? t("org.summary", { parts: sumParts.join("  |  ") })
+        : t("org.nothingToMove");
       if (!plan.length) {
-        $("org-preview").innerHTML = `<div class="muted" style="padding:10px">所有文件已在目标分组内</div>`;
+        $("org-preview").innerHTML = `<div class="muted" style="padding:10px">${escapeHtml(t("org.allInPlace"))}</div>`;
         return;
       }
       $("org-preview").innerHTML = `
         <table class="preview-table">
-          <thead><tr><th>素材文件名</th><th>归入子文件夹</th></tr></thead>
+          <thead><tr><th>${escapeHtml(t("org.colFile"))}</th><th>${escapeHtml(t("org.colBucket"))}</th></tr></thead>
           <tbody>
             ${plan.slice(0, 60).map((p) => `<tr><td>${escapeHtml(p.name)}</td><td style="color:#86efac">📁 ${escapeHtml(p.bucket)}</td></tr>`).join("")}
           </tbody>
@@ -2127,17 +2178,17 @@ function openSmartOrganizeModal() {
 
 function openNewFolderModal() {
   showModal(
-    "新建子文件夹",
+    t("nf.title"),
     `
       <div class="form-row">
-        <label>父目录：${escapeHtml(state.currentFolder)}</label>
-        <input id="nf-input" class="form-input" placeholder="输入新文件夹名称，例如：精选素材" />
+        <label>${escapeHtml(t("nf.parent", { path: state.currentFolder }))}</label>
+        <input id="nf-input" class="form-input" placeholder="${escapeHtml(t("nf.placeholder"))}" />
       </div>
     `,
     [
-      { text: "取消", onClick: closeModal },
+      { text: t("btn.cancel"), onClick: closeModal },
       {
-        text: "创建",
+        text: t("btn.create"),
         cls: "btn-primary",
         onClick: async () => {
           const name = $("nf-input").value.trim();
@@ -2148,11 +2199,11 @@ function openNewFolderModal() {
               method: "POST",
               body: { parent: state.currentFolder, name },
             });
-            toast(`已创建文件夹 ${name}`, "success");
+            toast(t("toast.mkdirOk", { name }), "success");
             state.treeCache.delete(normKey(state.currentFolder));
             await openFolder(state.currentFolder, true);
           } catch (err) {
-            toast(`创建失败: ${err.message}`, "error");
+            toast(t("toast.mkdirFail", { err: err.message }), "error");
           }
         },
       },
@@ -2163,21 +2214,21 @@ function openNewFolderModal() {
 
 function openAddTagModal() {
   showModal(
-    "新建归类标签",
+    t("nt.title"),
     `
       <div class="form-row">
-        <label>标签名称</label>
-        <input id="nt-name" class="form-input" placeholder="例如：口播 / 风景 / 慢动作" />
+        <label>${escapeHtml(t("nt.nameLabel"))}</label>
+        <input id="nt-name" class="form-input" placeholder="${escapeHtml(t("nt.namePh"))}" />
       </div>
       <div class="form-row">
-        <label>标签颜色</label>
+        <label>${escapeHtml(t("nt.colorLabel"))}</label>
         <input id="nt-color" type="color" value="#4f7cff" style="height:34px;width:70px;background:none;border:none" />
       </div>
     `,
     [
-      { text: "取消", onClick: closeModal },
+      { text: t("btn.cancel"), onClick: closeModal },
       {
-        text: "保存标签",
+        text: t("nt.confirm"),
         cls: "btn-primary",
         onClick: async () => {
           const name = $("nt-name").value.trim();
@@ -2189,9 +2240,9 @@ function openAddTagModal() {
             state.tags = res.tags || [];
             renderTagFilterList();
             renderInspectorMetaOnly();
-            toast(`已添加标签“${name}”`, "success");
+            toast(t("toast.tagAdded", { name }), "success");
           } catch (err) {
-            toast(`添加标签失败: ${err.message}`, "error");
+            toast(t("toast.tagAddFail", { err: err.message }), "error");
           }
         },
       },
@@ -2219,33 +2270,33 @@ function openAddBookmarkModal(prefillPath = "") {
   const defaultName = defaultPath ? defaultPath.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || defaultPath : "";
 
   showModal(
-    "📌 添加目录到快捷目录",
+    t("bm.title"),
     `
       <div class="form-row">
-        <label>文件夹路径（可点击浏览系统文件夹，或直接粘贴 Windows 路径）</label>
+        <label>${escapeHtml(t("bm.pathLabel"))}</label>
         <div style="display:flex;gap:6px">
-          <input id="bm-path-input" class="form-input" value="${escapeHtml(defaultPath)}" placeholder="例如：D:\\素材库\\口播视频" />
-          <button id="btn-bm-browse" class="btn btn-secondary">📁 浏览...</button>
+          <input id="bm-path-input" class="form-input" value="${escapeHtml(defaultPath)}" placeholder="${escapeHtml(t("bm.pathPh"))}" />
+          <button id="btn-bm-browse" class="btn btn-secondary">${escapeHtml(t("bm.browse"))}</button>
         </div>
       </div>
       <div class="form-row">
-        <label>显示名称（选填，留空则自动使用文件夹原名）</label>
-        <input id="bm-label-input" class="form-input" value="${escapeHtml(defaultName)}" placeholder="例如：常用素材库" />
+        <label>${escapeHtml(t("bm.labelLabel"))}</label>
+        <input id="bm-label-input" class="form-input" value="${escapeHtml(defaultName)}" placeholder="${escapeHtml(t("bm.labelPh"))}" />
       </div>
       <div style="display:flex;gap:8px;align-items:center">
-        <button id="btn-bm-use-current" class="mini-btn">填入当前打开的目录</button>
-        <span class="muted">提示：也可在左侧 Windows 目录树右键任意文件夹快速收藏</span>
+        <button id="btn-bm-use-current" class="mini-btn">${escapeHtml(t("bm.useCurrent"))}</button>
+        <span class="muted">${escapeHtml(t("bm.tip"))}</span>
       </div>
     `,
     [
-      { text: "取消", onClick: closeModal },
+      { text: t("btn.cancel"), onClick: closeModal },
       {
-        text: "添加到快捷目录",
+        text: t("bm.confirm"),
         cls: "btn-primary",
         onClick: async () => {
           const p = $("bm-path-input").value.trim();
           const label = $("bm-label-input").value.trim();
-          if (!p) return toast("请输入或选择一个文件夹路径", "error");
+          if (!p) return toast(t("bm.needPath"), "error");
           try {
             const res = await api("/api/bookmarks", {
               method: "POST",
@@ -2254,9 +2305,9 @@ function openAddBookmarkModal(prefillPath = "") {
             state.bookmarks = res.bookmarks || [];
             renderBookmarks();
             closeModal();
-            toast(`已添加快捷目录：${label || p}`, "success");
+            toast(t("toast.bmAdded", { name: label || p }), "success");
           } catch (err) {
-            toast(`添加失败: ${err.message}`, "error");
+            toast(t("toast.bmAddFail", { err: err.message }), "error");
           }
         },
       },
@@ -2266,7 +2317,7 @@ function openAddBookmarkModal(prefillPath = "") {
   $("btn-bm-browse").onclick = async () => {
     const btn = $("btn-bm-browse");
     btn.disabled = true;
-    btn.textContent = "选择中...";
+    btn.textContent = t("bm.browsing");
     try {
       const res = await api("/api/fs/pick-folder", {
         method: "POST",
@@ -2278,10 +2329,10 @@ function openAddBookmarkModal(prefillPath = "") {
         $("bm-label-input").value = base;
       }
     } catch (err) {
-      toast(`打开文件夹选择框失败: ${err.message}`, "error");
+      toast(t("toast.bmPickFail", { err: err.message }), "error");
     } finally {
       btn.disabled = false;
-      btn.textContent = "📁 浏览...";
+      btn.textContent = t("bm.browse");
     }
   };
 
@@ -2306,12 +2357,13 @@ function openAddBookmarkModal(prefillPath = "") {
 
 function openAboutModal(defaultTab = "about") {
   const info = state.appInfo;
+  const appTitle = t("app.displayName");
   showModal(
-    `ℹ 关于 ${info.display_name}`,
+    t("about.title", { name: appTitle }),
     `
       <div class="about-tabs">
-        <button class="about-tab-btn ${defaultTab === "about" ? "active" : ""}" data-tab="about">关于与版本</button>
-        <button class="about-tab-btn ${defaultTab === "help" ? "active" : ""}" data-tab="help">使用说明与快捷键</button>
+        <button class="about-tab-btn ${defaultTab === "about" ? "active" : ""}" data-tab="about">${escapeHtml(t("about.tabAbout"))}</button>
+        <button class="about-tab-btn ${defaultTab === "help" ? "active" : ""}" data-tab="help">${escapeHtml(t("about.tabHelp"))}</button>
       </div>
 
       <div id="tab-about" class="${defaultTab === "about" ? "" : "hidden"}" style="display:flex;flex-direction:column;gap:10px">
@@ -2319,58 +2371,58 @@ function openAboutModal(defaultTab = "about") {
           <div class="about-hero-left">
             <div class="about-logo">🎬</div>
             <div>
-              <div style="font-size:15px;font-weight:700">${escapeHtml(info.display_name)}</div>
-              <div class="muted">版本 v${escapeHtml(info.version)} · ${escapeHtml(info.license)} License</div>
+              <div style="font-size:15px;font-weight:700">${escapeHtml(appTitle)}</div>
+              <div class="muted">${escapeHtml(t("about.versionLine", { version: info.version, license: info.license }))}</div>
             </div>
           </div>
-          <button id="btn-check-update" class="btn btn-sm btn-primary">🔄 检查更新</button>
+          <button id="btn-check-update" class="btn btn-sm btn-primary">${escapeHtml(t("about.checkUpdate"))}</button>
         </div>
 
         <div id="update-status-box" class="update-status-box hidden"></div>
 
         <div class="about-card">
-          <div><strong>简介：</strong>${escapeHtml(info.description)}</div>
-          <div><strong>作者与版权：</strong>${escapeHtml(info.copyright)}</div>
-          <div><strong>开源协议：</strong>${escapeHtml(info.license)} License</div>
-          <div><strong>项目主页：</strong><a href="#" id="link-repo" style="color:#93c5fd">${escapeHtml(info.repo_url)}</a></div>
+          <div><strong>${escapeHtml(t("about.descLabel"))}</strong>${escapeHtml(t("app.description"))}</div>
+          <div><strong>${escapeHtml(t("about.authorLabel"))}</strong>${escapeHtml(info.copyright)}</div>
+          <div><strong>${escapeHtml(t("about.licenseLabel"))}</strong>${escapeHtml(info.license)} License</div>
+          <div><strong>${escapeHtml(t("about.repoLabel"))}</strong><a href="#" id="link-repo" style="color:#93c5fd">${escapeHtml(info.repo_url)}</a></div>
           <div style="display:flex;gap:8px;margin-top:4px">
-            <button id="btn-open-repo" class="btn btn-sm btn-secondary">🌐 打开 GitHub 仓库</button>
-            <button id="btn-open-releases" class="btn btn-sm btn-secondary">📦 查看版本发布页</button>
+            <button id="btn-open-repo" class="btn btn-sm btn-secondary">${escapeHtml(t("about.openRepo"))}</button>
+            <button id="btn-open-releases" class="btn btn-sm btn-secondary">${escapeHtml(t("about.openReleases"))}</button>
           </div>
         </div>
 
         <div class="about-card">
-          <div style="font-weight:600;color:var(--text-0)">第三方开源组件致谢</div>
-          <div class="muted">• <strong>FFmpeg</strong>（通过 imageio-ffmpeg 内置独立 CLI 可执行文件，GPLv3 / LGPL）— 视频探测与缩略图抽取</div>
-          <div class="muted">• <strong>pywebview</strong>（BSD-3-Clause）— Windows WebView2 原生独立桌面窗口</div>
-          <div class="muted">• <strong>Pillow</strong>（MIT-CMU）— 图片预览与缩略图处理</div>
+          <div style="font-weight:600;color:var(--text-0)">${escapeHtml(t("about.thirdPartyTitle"))}</div>
+          <div class="muted">${t("about.tpFfmpeg")}</div>
+          <div class="muted">${t("about.tpWebview")}</div>
+          <div class="muted">${t("about.tpPillow")}</div>
         </div>
       </div>
 
       <div id="tab-help" class="${defaultTab === "help" ? "" : "hidden"}" style="display:flex;flex-direction:column;gap:10px">
         <div class="about-card">
-          <div style="font-weight:600;color:var(--text-0)">快速上手</div>
-          <div>1. <strong>三种视图</strong>：顶部可切换 <strong>网格</strong>（悬停视频左右滑动预览）、<strong>列表</strong>（点击“文件名 / 修改时间 / 时长 / 大小 / 评分”表头升降序排列）、<strong>画廊</strong>（大画面播放 + 底部胶片缩略图）。</div>
-          <div>2. <strong>快捷目录</strong>：点击左侧“快捷目录”旁的 <strong>＋ 添加</strong> 浏览任意文件夹，或在目录树右键文件夹一键收藏。</div>
-          <div>3. <strong>快速整理</strong>：可直接拖拽素材卡片到左侧任意文件夹移动；顶部 <strong>✨ 智能整理</strong> 支持按日期/画幅/评分/颜色/标签自动分目录并支持 <strong>↩ 撤销</strong>。</div>
-          <div>4. <strong>数据保存位置</strong>：评分、标签、快捷目录和缓存保存在 <code>%LOCALAPPDATA%\\ReelCull</code>，不影响原素材文件。</div>
+          <div style="font-weight:600;color:var(--text-0)">${escapeHtml(t("help.quickStartTitle"))}</div>
+          <div>${t("help.step1")}</div>
+          <div>${t("help.step2")}</div>
+          <div>${t("help.step3")}</div>
+          <div>${t("help.step4")}</div>
         </div>
 
         <table class="preview-table">
-          <thead><tr><th>快捷键</th><th>操作说明</th></tr></thead>
+          <thead><tr><th>${escapeHtml(t("help.colKey"))}</th><th>${escapeHtml(t("help.colAction"))}</th></tr></thead>
           <tbody>
-            <tr><td><kbd>←</kbd> <kbd>→</kbd> / <kbd>A</kbd> <kbd>D</kbd></td><td>切换到上一个 / 下一个素材</td></tr>
-            <tr><td><kbd>↑</kbd> <kbd>↓</kbd> / <kbd>W</kbd> <kbd>S</kbd></td><td>网格视图上下换行；列表/画廊/大屏切换上下素材</td></tr>
-            <tr><td><kbd>Space</kbd></td><td>进入大屏速览 / 播放与暂停视频</td></tr>
-            <tr><td><kbd>1</kbd>-<kbd>5</kbd> / <kbd>0</kbd></td><td>快速打 1~5 星评分 / 清除评分</td></tr>
-            <tr><td><kbd>F</kbd> / <kbd>M</kbd> / <kbd>Del</kbd></td><td>收藏 / 移动素材 / 安全移入 Windows 回收站</td></tr>
-            <tr><td><kbd>+</kbd> <kbd>-</kbd> / <kbd>Ctrl+滚轮</kbd></td><td>缩放播放画面大小</td></tr>
-            <tr><td><kbd>Ctrl+A</kbd> / <kbd>Esc</kbd></td><td>全选当前筛选结果 / 关闭大屏或弹窗</td></tr>
+            <tr><td><kbd>←</kbd> <kbd>→</kbd> / <kbd>A</kbd> <kbd>D</kbd></td><td>${escapeHtml(t("help.kNavLR"))}</td></tr>
+            <tr><td><kbd>↑</kbd> <kbd>↓</kbd> / <kbd>W</kbd> <kbd>S</kbd></td><td>${escapeHtml(t("help.kNavUD"))}</td></tr>
+            <tr><td><kbd>Space</kbd></td><td>${escapeHtml(t("help.kSpace"))}</td></tr>
+            <tr><td><kbd>1</kbd>-<kbd>5</kbd> / <kbd>0</kbd></td><td>${escapeHtml(t("help.kRate"))}</td></tr>
+            <tr><td><kbd>F</kbd> / <kbd>M</kbd> / <kbd>Del</kbd></td><td>${escapeHtml(t("help.kOps"))}</td></tr>
+            <tr><td><kbd>+</kbd> <kbd>-</kbd> / <kbd>Ctrl+Wheel</kbd></td><td>${escapeHtml(t("help.kZoom"))}</td></tr>
+            <tr><td><kbd>Ctrl+A</kbd> / <kbd>Esc</kbd></td><td>${escapeHtml(t("help.kSelEsc"))}</td></tr>
           </tbody>
         </table>
       </div>
     `,
-    [{ text: "关闭", cls: "btn-primary", onClick: closeModal }]
+    [{ text: t("btn.close"), cls: "btn-primary", onClick: closeModal }]
   );
 
   document.querySelectorAll(".about-tab-btn").forEach((btn) => {
@@ -2393,26 +2445,32 @@ function openAboutModal(defaultTab = "about") {
     const btn = $("btn-check-update");
     const box = $("update-status-box");
     btn.disabled = true;
-    btn.textContent = "检查中...";
+    btn.textContent = t("about.checking");
     box.classList.remove("hidden", "has-update");
-    box.textContent = "正在连接 GitHub Releases 检查最新版本...";
+    box.textContent = t("about.checkingMsg");
     try {
       const res = await api("/api/app/check-update");
       if (res.has_update) {
         box.classList.add("has-update");
         box.innerHTML = `
-          <span>🎉 ${escapeHtml(res.message)}（当前 v${escapeHtml(res.current_version)}）</span>
-          <button id="btn-dl-release" class="btn btn-sm btn-primary">前往下载</button>
+          <span>${escapeHtml(t("about.foundUpdate", { latest: res.latest_version, current: res.current_version }))}</span>
+          <button id="btn-dl-release" class="btn btn-sm btn-primary">${escapeHtml(t("about.download"))}</button>
         `;
         $("btn-dl-release").onclick = () => openExternalUrl(res.release_url || info.releases_url);
+      } else if (res.status === "no_releases") {
+        box.textContent = t("about.noReleases", { version: info.version });
+      } else if (res.status === "http_error") {
+        box.textContent = t("about.updateHttpErr", { code: res.http_code || "" });
+      } else if (res.status === "network_error") {
+        box.textContent = t("about.updateNetErr", { err: res.error_detail || "" });
       } else {
-        box.textContent = res.message || `当前已是最新版本 (v${info.version})`;
+        box.textContent = t("about.upToDate", { version: info.version });
       }
     } catch (err) {
-      box.textContent = `检查更新失败：${err.message}`;
+      box.textContent = t("about.updateNetErr", { err: err.message });
     } finally {
       btn.disabled = false;
-      btn.textContent = "🔄 检查更新";
+      btn.textContent = t("about.checkUpdate");
     }
   };
 }
@@ -2421,29 +2479,29 @@ function showFolderContextMenu(x, y, folderPath, folderName) {
   const pinned = isBookmarked(folderPath);
   const menu = $("context-menu");
   const items = [
-    { label: "📂 打开此文件夹", fn: () => openFolder(folderPath) },
+    { label: t("ctx.openFolder"), fn: () => openFolder(folderPath) },
     pinned
       ? {
-          label: "✕ 从快捷目录移除",
+          label: t("ctx.removeBookmark"),
           fn: async () => {
             const res = await api("/api/bookmarks", { method: "POST", body: { action: "remove", path: folderPath } });
             state.bookmarks = res.bookmarks || [];
             renderBookmarks();
-            toast(`已从快捷目录移除：${folderName}`);
+            toast(t("toast.bmRemoved", { name: folderName }));
           },
         }
       : {
-          label: "📌 添加到快捷目录",
+          label: t("ctx.addBookmark"),
           fn: async () => {
             const res = await api("/api/bookmarks", { method: "POST", body: { action: "add", path: folderPath, label: folderName } });
             state.bookmarks = res.bookmarks || [];
             renderBookmarks();
-            toast(`已添加到快捷目录：${folderName}`, "success");
+            toast(t("toast.bmAdded", { name: folderName }), "success");
           },
         },
-    { label: "✏ 自定义名称添加到快捷目录...", fn: () => openAddBookmarkModal(folderPath) },
+    { label: t("ctx.addBookmarkCustom"), fn: () => openAddBookmarkModal(folderPath) },
     { sep: true },
-    { label: "🗂 在 Windows 资源管理器中打开", fn: () => api("/api/fs/reveal", { method: "POST", body: { path: folderPath } }) },
+    { label: t("ctx.revealFolder"), fn: () => api("/api/fs/reveal", { method: "POST", body: { path: folderPath } }) },
   ];
 
   menu.innerHTML = "";
@@ -2472,17 +2530,17 @@ function showAssetContextMenu(x, y, asset) {
   const paths = state.selectedPaths.size ? [...state.selectedPaths] : [asset.path];
   const menu = $("context-menu");
   const items = [
-    { label: "▶ 大屏速览 (Space)", fn: () => openLightbox() },
-    { label: asset.favorite ? "☆ 取消收藏" : "★ 加入收藏", fn: () => updateSelectedMeta({ favorite: !asset.favorite }) },
+    { label: t("ctx.lightbox"), fn: () => openLightbox() },
+    { label: asset.favorite ? t("ctx.unfav") : t("ctx.fav"), fn: () => updateSelectedMeta({ favorite: !asset.favorite }) },
     { sep: true },
-    { label: `📁 移动到... (${paths.length})`, fn: () => openMoveCopyModal(paths, false) },
-    { label: `📋 复制到... (${paths.length})`, fn: () => openMoveCopyModal(paths, true) },
+    { label: t("ctx.move", { count: paths.length }), fn: () => openMoveCopyModal(paths, false) },
+    { label: t("ctx.copy", { count: paths.length }), fn: () => openMoveCopyModal(paths, true) },
     paths.length === 1
-      ? { label: "✏ 重命名", fn: () => openRenameSingleModal(asset) }
-      : { label: `✏ 批量重命名 (${paths.length})`, fn: () => openBatchRenameModal(paths) },
-    { label: "📂 在资源管理器中显示", fn: () => api("/api/fs/reveal", { method: "POST", body: { path: asset.path } }) },
+      ? { label: t("ctx.rename"), fn: () => openRenameSingleModal(asset) }
+      : { label: t("ctx.batchRename", { count: paths.length }), fn: () => openBatchRenameModal(paths) },
+    { label: t("ctx.reveal"), fn: () => api("/api/fs/reveal", { method: "POST", body: { path: asset.path } }) },
     { sep: true },
-    { label: `🗑 移入回收站 (${paths.length})`, danger: true, fn: () => openDeleteModal(paths) },
+    { label: t("ctx.trash", { count: paths.length }), danger: true, fn: () => openDeleteModal(paths) },
   ];
 
   menu.innerHTML = "";
@@ -2566,9 +2624,13 @@ function bindEvents() {
     });
     state.bookmarks = res.bookmarks || [];
     renderBookmarks();
-    toast(pinned ? "已从快捷目录移除当前文件夹" : "已将当前文件夹添加到快捷目录", "success");
+    toast(pinned ? t("toast.pinRemoved") : t("toast.pinAdded"), "success");
   };
   $("btn-add-bookmark").onclick = () => openAddBookmarkModal("");
+  $("btn-lang-toggle").onclick = () => {
+    setLang(getLang() === "zh" ? "en" : "zh");
+    applyLanguageUI();
+  };
   $("btn-about").onclick = () => openAboutModal("about");
   $("app-version-badge").onclick = () => openAboutModal("about");
   $("btn-reveal-folder").onclick = () => {
@@ -2583,14 +2645,14 @@ function bindEvents() {
       state.lastUndo = res.last_undo || null;
       updateUndoButton();
       if (res.ok) {
-        toast(`已撤销“${res.description}”，恢复 ${res.restored} 个文件`, "success");
+        toast(t("toast.undone", { count: res.restored }), "success");
         state.treeCache.clear();
         await openFolder(state.currentFolder);
       } else {
-        toast(res.message || "无法撤销");
+        toast(t("toast.undoNone"));
       }
     } catch (err) {
-      toast(`撤销失败: ${err.message}`, "error");
+      toast(t("toast.undoFail", { err: err.message }), "error");
     }
   };
 
@@ -3114,7 +3176,7 @@ function bindEvents() {
 
   $("btn-save-notes").onclick = async () => {
     await updateSelectedMeta({ notes: $("insp-notes").value });
-    $("notes-status").textContent = "已保存";
+    $("notes-status").textContent = t("insp.saved");
   };
   $("btn-insp-rename").onclick = () => openRenameSingleModal(getActiveAsset());
   $("btn-insp-move").onclick = () => openMoveCopyModal([...state.selectedPaths], false);
@@ -3258,6 +3320,7 @@ function bindEvents() {
   });
 }
 
+setLang(getLang());
 loadLayoutPrefs();
 bindEvents();
 bootstrap();

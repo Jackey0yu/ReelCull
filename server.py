@@ -65,6 +65,24 @@ COLOR_FOLDER_NAMES = {
     "purple": "紫色-重点素材",
 }
 
+COLOR_FOLDER_NAMES_EN = {
+    "red": "Red - Rejects",
+    "orange": "Orange - Needs Fix",
+    "yellow": "Yellow - Maybe",
+    "green": "Green - Selects",
+    "blue": "Blue - Used",
+    "purple": "Purple - Hero Clips",
+}
+
+DEFAULT_TAG_FOLDER_EN = {
+    "精选": "Selects",
+    "空镜": "Establishing",
+    "待剪辑": "To Edit",
+    "已发布": "Published",
+    "备选": "Backup",
+    "废片": "Rejects",
+}
+
 INVALID_NAME_RE = re.compile(r'[<>:"/\\|?*]')
 
 
@@ -125,6 +143,7 @@ class AssetApp:
             has_update = version_tuple(latest_ver) > version_tuple(__version__)
             return {
                 "ok": True,
+                "status": "update_available" if has_update else "up_to_date",
                 "current_version": __version__,
                 "latest_version": latest_ver,
                 "tag_name": tag,
@@ -138,6 +157,7 @@ class AssetApp:
             if exc.code == 404:
                 return {
                     "ok": True,
+                    "status": "no_releases",
                     "current_version": __version__,
                     "latest_version": __version__,
                     "has_update": False,
@@ -146,6 +166,8 @@ class AssetApp:
                 }
             return {
                 "ok": False,
+                "status": "http_error",
+                "http_code": exc.code,
                 "current_version": __version__,
                 "release_url": RELEASES_PAGE_URL,
                 "message": f"检查更新失败 (HTTP {exc.code})",
@@ -153,6 +175,8 @@ class AssetApp:
         except Exception as exc:
             return {
                 "ok": False,
+                "status": "network_error",
+                "error_detail": str(exc),
                 "current_version": __version__,
                 "release_url": RELEASES_PAGE_URL,
                 "message": f"无法连接 GitHub 检查更新：{exc}",
@@ -494,6 +518,8 @@ class AssetApp:
             raise FileNotFoundError(f"文件夹不存在: {base_folder}")
         strategy = str(payload.get("strategy") or "date_month")
         dry_run = bool(payload.get("dry_run", True))
+        lang = str(payload.get("lang") or "zh").lower()
+        is_en = lang == "en"
         selected_paths: Optional[List[str]] = payload.get("paths")
 
         if selected_paths:
@@ -525,10 +551,16 @@ class AssetApp:
                 bucket = datetime.fromtimestamp(st.st_mtime).strftime("%Y-%m-%d")
             elif strategy == "rating":
                 r = int(um.get("rating", 0))
-                bucket = f"{r}星素材" if r > 0 else "未评分"
+                if is_en:
+                    bucket = f"{r}-Star" if r > 0 else "Unrated"
+                else:
+                    bucket = f"{r}星素材" if r > 0 else "未评分"
             elif strategy == "color":
                 c = str(um.get("color_label", ""))
-                bucket = COLOR_FOLDER_NAMES.get(c, "未标记颜色")
+                if is_en:
+                    bucket = COLOR_FOLDER_NAMES_EN.get(c, "Unlabeled")
+                else:
+                    bucket = COLOR_FOLDER_NAMES.get(c, "未标记颜色")
             elif strategy == "orientation":
                 w = int(mc.get("width") or 0)
                 h = int(mc.get("height") or 0)
@@ -536,16 +568,31 @@ class AssetApp:
                     mc = self.media.ensure_media_info(src, generate_thumb=False)
                     w, h = int(mc.get("width") or 0), int(mc.get("height") or 0)
                 ori = compute_orientation(w, h)
-                bucket = {
-                    "landscape": "横屏素材",
-                    "portrait": "竖屏素材",
-                    "square": "方形素材",
-                }.get(ori, "未知画幅")
+                if is_en:
+                    bucket = {
+                        "landscape": "Landscape",
+                        "portrait": "Portrait",
+                        "square": "Square",
+                    }.get(ori, "Unknown")
+                else:
+                    bucket = {
+                        "landscape": "横屏素材",
+                        "portrait": "竖屏素材",
+                        "square": "方形素材",
+                    }.get(ori, "未知画幅")
             elif strategy == "media_type":
-                bucket = "视频素材" if kind == "video" else "图片素材"
+                if is_en:
+                    bucket = "Videos" if kind == "video" else "Images"
+                else:
+                    bucket = "视频素材" if kind == "video" else "图片素材"
             elif strategy == "tag":
                 tags = um.get("tags") or []
-                bucket = safe_filename(tags[0]) if tags else "未分类标签"
+                if tags:
+                    raw_tag = tags[0]
+                    mapped_tag = DEFAULT_TAG_FOLDER_EN.get(raw_tag, raw_tag) if is_en else raw_tag
+                    bucket = safe_filename(mapped_tag)
+                else:
+                    bucket = "Untagged" if is_en else "未分类标签"
             else:
                 raise ValueError(f"不支持的整理策略: {strategy}")
 
@@ -1051,8 +1098,9 @@ def start_server(
     port: int = 8765,
     default_folder: str = DEFAULT_TEST_FOLDER,
     folder_picker: Optional[Callable[[str], str]] = None,
+    data_dir: Optional[Path] = None,
 ) -> Tuple[ThreadingHTTPServer, int]:
-    app = AssetApp(data_dir=DATA_DIR, default_folder=default_folder, folder_picker=folder_picker)
+    app = AssetApp(data_dir=data_dir or DATA_DIR, default_folder=default_folder, folder_picker=folder_picker)
     httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler(app))
     httpd.daemon_threads = True
     actual_port = httpd.server_address[1]
@@ -1060,13 +1108,15 @@ def start_server(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Video Asset Manager local server")
+    parser = argparse.ArgumentParser(description="ReelCull local server")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--folder", type=str, default=DEFAULT_TEST_FOLDER)
+    parser.add_argument("--data-dir", type=str, default="")
     args = parser.parse_args()
 
     port = find_open_port(args.port)
-    httpd, actual_port = start_server(port=port, default_folder=args.folder)
+    d_dir = Path(args.data_dir) if args.data_dir else None
+    httpd, actual_port = start_server(port=port, default_folder=args.folder, data_dir=d_dir)
     url = f"http://127.0.0.1:{actual_port}"
     print(f"Video Asset Manager running at {url}", flush=True)
     print(f"Default folder: {args.folder}", flush=True)
