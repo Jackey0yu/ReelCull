@@ -1,4 +1,4 @@
-"""Desktop launcher for ClipVault Video Asset Manager.
+"""Desktop launcher for ReelCull Video Asset Manager.
 
 Starts the local HTTP server and opens a chromeless native-looking app window
 using Microsoft Edge or Google Chrome (--app mode), falling back to default browser.
@@ -33,7 +33,7 @@ def find_chromium_browser() -> str:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Launch ClipVault Video Asset Manager")
+    parser = argparse.ArgumentParser(description="Launch ReelCull Video Asset Manager")
     parser.add_argument("--folder", type=str, default=DEFAULT_TEST_FOLDER)
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--no-browser", action="store_true")
@@ -42,7 +42,7 @@ def main() -> None:
     port = find_open_port(args.port)
     httpd, actual_port = start_server(port=port, default_folder=args.folder)
     url = f"http://127.0.0.1:{actual_port}"
-    print(f"ClipVault running at {url}", flush=True)
+    print(f"ReelCull running at {url}", flush=True)
 
     t = threading.Thread(target=httpd.serve_forever, daemon=True)
     t.start()

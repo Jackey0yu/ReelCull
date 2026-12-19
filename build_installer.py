@@ -1,4 +1,4 @@
-"""Build ClipVault standalone desktop app (PyInstaller) and Windows Installer (Inno Setup 6).
+"""Build ReelCull standalone desktop app (PyInstaller) and Windows Installer (Inno Setup 6).
 
 Reads version, copyright, license, and GitHub metadata from version.py (single source of truth).
 """
@@ -29,7 +29,7 @@ DIST_DIR = ROOT / "dist"
 BUILD_DIR = ROOT / "build"
 ASSETS_DIR = ROOT / "assets"
 INSTALLER_DIR = ROOT / "installer"
-ICON_PATH = ASSETS_DIR / "clipvault.ico"
+ICON_PATH = ASSETS_DIR / "reelcull.ico"
 LICENSE_PATH = ROOT / "LICENSE"
 THIRD_PARTY_PATH = ROOT / "THIRD_PARTY_LICENSES.txt"
 
@@ -179,7 +179,7 @@ def run_pyinstaller(ffmpeg_exe: Path, version_file: Path) -> Path:
 
 def write_and_compile_inno() -> Path:
     INSTALLER_DIR.mkdir(parents=True, exist_ok=True)
-    iss_path = INSTALLER_DIR / "clipvault.iss"
+    iss_path = INSTALLER_DIR / "reelcull.iss"
     out_dir = ROOT / "release"
     out_dir.mkdir(parents=True, exist_ok=True)
     vt = version_tuple(__version__)
@@ -194,7 +194,7 @@ def write_and_compile_inno() -> Path:
 #define MyAppExeName "{APP_NAME}.exe"
 
 [Setup]
-AppId={{{{8A91C4F2-4E8B-4B73-A19D-72B483D65E01}}}}
+AppId={{{{D4E72C19-83B5-4C9E-A517-3F8B6D219E04}}}}
 AppName={{#MyAppName}}
 AppVersion={{#MyAppVersion}}
 AppVerName={{#MyAppName}} v{{#MyAppVersion}}

@@ -1,4 +1,4 @@
-/* ClipVault - Frontend Application */
+/* ReelCull - Frontend Application */
 
 const state = {
   currentFolder: "",
@@ -34,16 +34,16 @@ const state = {
   probeTimer: null,
   lastFilmstripSig: "",
   appInfo: {
-    name: "ClipVault",
-    display_name: "ClipVault 视频素材管理器",
-    version: "1.0.0",
+    name: "ReelCull",
+    display_name: "ReelCull 视频素材管理器",
+    version: "1.0.1",
     description: "Windows 本地视频与图片素材高速管理软件",
     author: "Jackey0yu",
     copyright: "Copyright (c) 2026 Jackey0yu",
     license: "MIT",
-    repo_url: "https://github.com/Jackey0yu/ClipVault",
-    releases_url: "https://github.com/Jackey0yu/ClipVault/releases",
-    issues_url: "https://github.com/Jackey0yu/ClipVault/issues",
+    repo_url: "https://github.com/Jackey0yu/ReelCull",
+    releases_url: "https://github.com/Jackey0yu/ReelCull/releases",
+    issues_url: "https://github.com/Jackey0yu/ReelCull/issues",
   },
   layout: {
     sidebarW: 256,
@@ -68,7 +68,7 @@ const state = {
   },
 };
 
-const LAYOUT_STORAGE_KEY = "clipvault_layout_v1";
+const LAYOUT_STORAGE_KEY = "reelcull_layout_v1";
 
 function loadLayoutPrefs() {
   try {
@@ -2353,7 +2353,7 @@ function openAboutModal(defaultTab = "about") {
           <div>1. <strong>三种视图</strong>：顶部可切换 <strong>网格</strong>（悬停视频左右滑动预览）、<strong>列表</strong>（点击“文件名 / 修改时间 / 时长 / 大小 / 评分”表头升降序排列）、<strong>画廊</strong>（大画面播放 + 底部胶片缩略图）。</div>
           <div>2. <strong>快捷目录</strong>：点击左侧“快捷目录”旁的 <strong>＋ 添加</strong> 浏览任意文件夹，或在目录树右键文件夹一键收藏。</div>
           <div>3. <strong>快速整理</strong>：可直接拖拽素材卡片到左侧任意文件夹移动；顶部 <strong>✨ 智能整理</strong> 支持按日期/画幅/评分/颜色/标签自动分目录并支持 <strong>↩ 撤销</strong>。</div>
-          <div>4. <strong>数据保存位置</strong>：评分、标签、快捷目录和缓存保存在 <code>%LOCALAPPDATA%\\ClipVault</code>，不影响原素材文件。</div>
+          <div>4. <strong>数据保存位置</strong>：评分、标签、快捷目录和缓存保存在 <code>%LOCALAPPDATA%\\ReelCull</code>，不影响原素材文件。</div>
         </div>
 
         <table class="preview-table">

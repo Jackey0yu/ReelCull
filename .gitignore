@@ -18,7 +18,7 @@ build/
 dist/
 release/
 *.spec
-installer/clipvault.iss
+installer/*.iss
 installer/version_info.txt
 
 # OS & Editor artifacts

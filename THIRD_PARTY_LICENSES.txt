@@ -1,15 +1,15 @@
 Third-Party Software Notices and Licenses
 =========================================
 
-ClipVault source code is licensed under the MIT License (Copyright (c) 2026 Jackey0yu).
+ReelCull source code is licensed under the MIT License (Copyright (c) 2026 Jackey0yu).
 Prebuilt Windows releases bundle or depend on the following open-source components:
 
 1. FFmpeg (bundled as an unmodified external CLI executable `bin/ffmpeg.exe` via imageio-ffmpeg)
    - Website & Source: https://ffmpeg.org/
    - Windows build provider: https://www.gyan.dev/ffmpeg/builds/ (via https://github.com/imageio/imageio-ffmpeg)
    - License: GNU General Public License v3.0 (GPLv3) / LGPLv2.1+ depending on build configuration.
-   - ClipVault invokes `ffmpeg.exe` strictly as a separate external subprocess for video probing
-     and thumbnail frame extraction without linking FFmpeg libraries into ClipVault's Python code.
+   - ReelCull invokes `ffmpeg.exe` strictly as a separate external subprocess for video probing
+     and thumbnail frame extraction without linking FFmpeg libraries into ReelCull's Python code.
 
 2. pywebview
    - Website: https://pywebview.flowrl.com/

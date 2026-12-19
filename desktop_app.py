@@ -1,4 +1,4 @@
-"""True standalone native desktop window for ClipVault (Windows WebView2 via pywebview).
+"""True standalone native desktop window for ReelCull (Windows WebView2 via pywebview).
 
 Never opens in an external browser; runs an embedded localhost server and renders
 inside its own native Windows application window.
@@ -15,7 +15,7 @@ from version import APP_DISPLAY_NAME, __version__
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="ClipVault Native Desktop App")
+    parser = argparse.ArgumentParser(description="ReelCull Native Desktop App")
     parser.add_argument("--folder", type=str, default="")
     parser.add_argument("--port", type=int, default=0)
     args, _ = parser.parse_known_args()

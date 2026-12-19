@@ -2,6 +2,12 @@
 
 本项目遵循 [语义化版本 (SemVer)](https://semver.org/lang/zh-CN/) 规范。
 
+## [1.0.1] - 2026-12-19
+
+### 变更
+- **正式更名为 ReelCull**：同步更新软件标题、安装包名称（`ReelCull_Setup_*.exe`）、图标、数据目录（`%LOCALAPPDATA%\ReelCull`）及 GitHub 仓库地址（`https://github.com/Jackey0yu/ReelCull`）。
+- **发布校验与安装说明**：GitHub Actions 发版工作流新增自动生成 `SHA256SUMS.txt` 校验文件；`README.md` 补充 Windows SmartScreen 安全提示与 SHA256 核对指引。
+
 ## [1.0.0] - 2026-12-19
 
 ### 新增

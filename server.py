@@ -46,8 +46,8 @@ def get_default_data_dir() -> Path:
     if getattr(sys, "frozen", False):
         local_app = os.environ.get("LOCALAPPDATA")
         if local_app:
-            return Path(local_app) / "ClipVault"
-        return Path.home() / ".clipvault"
+            return Path(local_app) / "ReelCull"
+        return Path.home() / ".reelcull"
     return Path(__file__).resolve().parent / "data"
 
 
@@ -114,7 +114,7 @@ class AssetApp:
             RELEASES_API_URL,
             headers={
                 "Accept": "application/vnd.github+json",
-                "User-Agent": f"ClipVault/{__version__}",
+                "User-Agent": f"ReelCull/{__version__}",
             },
         )
         try:

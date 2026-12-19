@@ -1,8 +1,8 @@
-# ClipVault 视频素材管理器
+# ReelCull 视频素材管理器
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20x64-0078D6.svg)](https://github.com/Jackey0yu/ClipVault/releases)
-[![Version](https://img.shields.io/badge/Version-v1.0.0-10b981.svg)](CHANGELOG.md)
+[![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20x64-0078D6.svg)](https://github.com/Jackey0yu/ReelCull/releases)
+[![Version](https://img.shields.io/badge/Version-v1.0.1-10b981.svg)](CHANGELOG.md)
 
 一款专为 Windows 创作者打造的本地**视频与图片素材高速管理软件**。原生独立桌面窗口运行（基于 Windows WebView2），无需预装 Python 或 FFmpeg，开箱即用。
 
@@ -27,9 +27,17 @@
 
 ## 下载与安装（Windows）
 
-1. 前往 [GitHub Releases](https://github.com/Jackey0yu/ClipVault/releases) 下载最新安装包 `ClipVault_Setup_x.x.x.exe`。
+1. 前往 [GitHub Releases](https://github.com/Jackey0yu/ReelCull/releases) 下载最新安装包 `ReelCull_Setup_x.x.x.exe`。
 2. 双击运行安装向导（内置 Python 运行时、WebView2 桥接及独立 `ffmpeg.exe`，无需额外环境配置）。
-3. 数据（数据库、标签、缩略图缓存、窗口偏好）默认保存在 `%LOCALAPPDATA%\ClipVault`，卸载或重装不会误删你的视频素材文件。
+3. 数据（数据库、标签、缩略图缓存、窗口偏好）默认保存在 `%LOCALAPPDATA%\ReelCull`，卸载或重装不会误删你的视频素材文件。
+
+> [!NOTE]
+> **Windows SmartScreen 安全提示说明**
+> 由于本项目为免费开源软件，暂未购买商业代码签名证书，首次运行安装包时 Windows 可能会弹出“Windows 已保护你的电脑 / Unknown publisher”蓝屏提示。
+> 点击 **更多信息（More info）→ 仍要运行（Run anyway）** 即可正常安装。你也可以在 PowerShell 中核对 Release 附带的 `SHA256SUMS.txt` 确认安装包完整未被篡改：
+> ```powershell
+> Get-FileHash .\ReelCull_Setup_x.x.x.exe -Algorithm SHA256
+> ```
 
 ---
 
@@ -62,7 +70,7 @@ python -m venv .venv
 # 2. 直接启动原生独立窗口
 .\.venv\Scripts\python.exe desktop_app.py
 
-# 3. 打包 ClipVault.exe 与 Windows 安装包（输出在 release/ 目录）
+# 3. 打包 ReelCull.exe 与 Windows 安装包（输出在 release/ 目录）
 .\.venv\Scripts\python.exe build_installer.py
 ```
 
