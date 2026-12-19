@@ -1,0 +1,28 @@
+# Python & virtual environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.pyo
+*.egg-info/
+
+# Local runtime data & caches (never commit user databases or thumbnails)
+data/
+*.db
+*.db-wal
+*.db-shm
+*.log
+
+# Build & release outputs (distribute installers via GitHub Releases)
+build/
+dist/
+release/
+*.spec
+installer/clipvault.iss
+installer/version_info.txt
+
+# OS & Editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

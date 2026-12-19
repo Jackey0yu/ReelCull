@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ClipVault - 视频素材管理软件</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-icon">🎬</span>
+        <span class="brand-title">ClipVault</span>
+        <span class="brand-sub">视频素材管家</span>
+        <button id="app-version-badge" class="brand-ver" title="查看版本、版权与使用说明">v1.0.0</button>
+      </div>
+
+      <div class="nav-path-wrap">
+        <button id="btn-up" class="icon-btn" title="上一级文件夹">⬆</button>
+        <button id="btn-refresh" class="icon-btn" title="刷新当前目录 (F5)">⟳</button>
+        <div id="breadcrumbs" class="breadcrumbs"></div>
+        <input id="path-input" class="path-input hidden" type="text" placeholder="输入 Windows 文件夹路径后按回车..." />
+        <button id="btn-edit-path" class="icon-btn" title="手动输入路径">✎</button>
+        <button id="btn-pin-folder" class="icon-btn" title="收藏当前文件夹到快捷目录">📌</button>
+        <button id="btn-reveal-folder" class="icon-btn" title="在 Windows 资源管理器中打开">📂</button>
+      </div>
+
+      <div class="topbar-right">
+        <div class="search-box">
+          <span class="search-icon">🔍</span>
+          <input id="search-input" type="text" placeholder="搜索文件名 / 标签 / 备注..." />
+          <button id="btn-clear-search" class="clear-btn hidden" title="清除搜索">×</button>
+        </div>
+        <button id="btn-new-folder" class="btn btn-secondary" title="在当前目录新建子文件夹">＋ 新建文件夹</button>
+        <button id="btn-organize" class="btn btn-primary" title="按规则自动归类整理素材">✨ 智能整理</button>
+        <button id="btn-undo" class="btn btn-secondary hidden" title="撤销上次移动/重命名/整理">↩ 撤销</button>
+        <button id="btn-about" class="icon-btn" title="关于、版权与使用说明">ℹ</button>
+      </div>
+    </header>
+
+    <!-- Main 3-Pane Workspace -->
+    <div id="main-layout" class="main-layout">
+      <!-- Left Sidebar -->
+      <aside class="sidebar">
+        <section class="sidebar-section">
+          <div class="section-header">
+            <span>快捷目录</span>
+            <button id="btn-add-bookmark" class="mini-btn" title="浏览或输入路径，添加文件夹到快捷目录">＋ 添加</button>
+          </div>
+          <div id="bookmarks-list" class="bookmark-list"></div>
+        </section>
+
+        <section class="sidebar-section sidebar-tree-section">
+          <div class="section-header">
+            <span>此电脑 (Windows 目录树)</span>
+            <button id="btn-reload-drives" class="mini-btn" title="刷新驱动器">⟳</button>
+          </div>
+          <div id="folder-tree" class="folder-tree"></div>
+        </section>
+
+        <section class="sidebar-section">
+          <div class="section-header">
+            <span>归类标签</span>
+            <button id="btn-add-tag" class="mini-btn" title="新建标签">＋</button>
+          </div>
+          <div id="tag-filter-list" class="tag-filter-list"></div>
+        </section>
+      </aside>
+
+      <div id="splitter-left" class="splitter-v" title="左右拖动调整目录树宽度（双击重置）"></div>
+
+      <!-- Center Content -->
+      <main class="content-pane">
+        <!-- Filter & Sort Bar -->
+        <div class="filter-bar">
+          <div class="filter-group">
+            <div class="segmented" id="kind-filter">
+              <button data-kind="all" class="active">全部</button>
+              <button data-kind="video">视频</button>
+              <button data-kind="image">图片</button>
+            </div>
+
+            <label class="checkbox-pill" title="同时读取当前目录及所有子文件夹中的素材">
+              <input type="checkbox" id="chk-recursive" />
+              <span>含子文件夹</span>
+            </label>
+
+            <label class="checkbox-pill" title="只看收藏的素材">
+              <input type="checkbox" id="chk-fav-only" />
+              <span>★ 仅收藏</span>
+            </label>
+
+            <select id="sel-rating-filter" class="select-sm" title="按评分或标记状态筛选">
+              <option value="all">全部评分</option>
+              <option value="5">★★★★★ 5星</option>
+              <option value="4">★★★★+ 4星以上</option>
+              <option value="3">★★★+ 3星以上</option>
+              <option value="rated">已评分</option>
+              <option value="unrated">未评分</option>
+              <option value="unmarked">完全无标记</option>
+            </select>
+
+            <select id="sel-orientation-filter" class="select-sm" title="按画幅比例筛选">
+              <option value="all">全部画幅</option>
+              <option value="landscape">横屏</option>
+              <option value="portrait">竖屏</option>
+              <option value="square">方形</option>
+            </select>
+
+            <select id="sel-duration-filter" class="select-sm" title="按视频时长筛选">
+              <option value="all">全部时长</option>
+              <option value="short">短片 (&lt;10秒)</option>
+              <option value="medium">中等 (10-60秒)</option>
+              <option value="long">长片 (&gt;60秒)</option>
+            </select>
+
+            <div class="color-filter-dots" id="color-filter-dots" title="按颜色标记筛选">
+              <button class="cdot-none" data-color="none" title="仅看无颜色标记">无标</button>
+              <button class="cdot c-red" data-color="red" title="红色"></button>
+              <button class="cdot c-orange" data-color="orange" title="橙色"></button>
+              <button class="cdot c-yellow" data-color="yellow" title="黄色"></button>
+              <button class="cdot c-green" data-color="green" title="绿色"></button>
+              <button class="cdot c-blue" data-color="blue" title="蓝色"></button>
+              <button class="cdot c-purple" data-color="purple" title="紫色"></button>
+            </div>
+
+            <button id="btn-reset-filters" class="mini-btn hidden" title="重置所有筛选条件">清除筛选</button>
+          </div>
+
+          <div class="filter-group sort-group">
+            <select id="sel-sort-by" class="select-sm" title="排序字段">
+              <option value="name">文件名</option>
+              <option value="mtime">修改时间</option>
+              <option value="ctime">创建时间</option>
+              <option value="size">文件大小</option>
+              <option value="duration">时长</option>
+              <option value="rating">评分</option>
+              <option value="color_label">颜色标记</option>
+              <option value="kind">类型</option>
+            </select>
+            <button id="btn-sort-dir" class="icon-btn sm" title="切换升序/降序">↑</button>
+            <div class="segmented sm" id="view-mode">
+              <button data-view="grid" class="active" title="网格预览">⊞ 网格</button>
+              <button data-view="list" title="列表详情">☰ 列表</button>
+              <button data-view="gallery" title="画廊视图（大画面播放 + 底部胶片缩略图）">🎞 画廊</button>
+            </div>
+            <input id="thumb-size" type="range" min="150" max="320" value="220" title="调整缩略图大小" />
+          </div>
+        </div>
+
+        <!-- Batch Selection Bar -->
+        <div id="selection-bar" class="selection-bar hidden">
+          <div class="selection-info">
+            <strong id="sel-count">已选 0 项</strong>
+            <button id="btn-select-all" class="mini-btn">全选当前</button>
+            <button id="btn-clear-sel" class="mini-btn">取消选择</button>
+          </div>
+          <div class="selection-actions">
+            <button id="btn-batch-move" class="btn btn-sm btn-secondary">📁 移动 (M)</button>
+            <button id="btn-batch-copy" class="btn btn-sm btn-secondary">📋 复制</button>
+            <button id="btn-batch-rename" class="btn btn-sm btn-secondary">✏ 批量重命名</button>
+            <button id="btn-batch-delete" class="btn btn-sm btn-danger">🗑 删除 (Del)</button>
+          </div>
+        </div>
+
+        <!-- Stats & Quick Toggle Bar -->
+        <div class="status-strip">
+          <span id="folder-stats">正在加载素材...</span>
+          <div class="status-strip-right">
+            <label class="checkbox-inline" title="鼠标悬停视频缩略图时自动播放并随鼠标位置拖动进度">
+              <input type="checkbox" id="chk-hover-scrub" checked />
+              <span>悬停速览</span>
+            </label>
+            <label class="checkbox-inline" title="选中视频素材时在右侧预览器自动播放">
+              <input type="checkbox" id="chk-auto-play" checked />
+              <span>选中即播</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Scrollable Assets Container (Grid / List Mode) -->
+        <div id="assets-scroll" class="assets-scroll">
+          <div id="subfolders-strip" class="subfolders-strip hidden"></div>
+          <div id="assets-container" class="assets-grid"></div>
+          <div id="empty-state" class="empty-state hidden">
+            <div class="empty-icon">🎞️</div>
+            <div class="empty-title">当前筛选条件下没有素材</div>
+            <div class="empty-sub">你可以切换左侧 Windows 文件夹、勾选“含子文件夹”或清除筛选条件</div>
+          </div>
+        </div>
+
+        <!-- Gallery / Filmstrip View Mode (Finder-style Stage + Bottom Filmstrip) -->
+        <div id="gallery-view" class="gallery-view hidden">
+          <div id="gallery-stage" class="gallery-stage">
+            <div class="gal-top-left-pill">
+              <button id="btn-gal-fit" class="gal-pill-btn" title="切换 适应/铺满/原始1:1">适应</button>
+              <button id="btn-gal-zoom-out" class="gal-pill-btn" title="缩小画面">－</button>
+              <input id="gal-zoom-slider" class="zoom-slider" type="range" min="40" max="250" step="5" value="100" title="自由调节视频画面大小" />
+              <button id="btn-gal-zoom-in" class="gal-pill-btn" title="放大画面">＋</button>
+              <button id="btn-gal-zoom-reset" class="gal-pill-btn" title="点击重置 100%">100%</button>
+            </div>
+
+            <div class="gal-top-right-pill">
+              <button id="btn-gal-mute" class="gal-pill-btn" title="静音/取消静音">🔊</button>
+              <input id="gal-volume" class="gal-vol-slider" type="range" min="0" max="1" step="0.05" value="1" title="音量" />
+              <button id="btn-gal-lightbox" class="gal-pill-btn" title="独立窗口 / 全屏速览 (Space)">⤢</button>
+            </div>
+
+            <button id="btn-gal-prev" class="gal-nav gal-prev" title="上一个 (←)">‹</button>
+            <div id="gallery-media-viewport" class="gallery-media-viewport">
+              <video id="gallery-video" class="gallery-media hidden" playsinline preload="metadata"></video>
+              <img id="gallery-image" class="gallery-media hidden" alt="gallery preview" />
+            </div>
+            <button id="btn-gal-next" class="gal-nav gal-next" title="下一个 (→)">›</button>
+
+            <div id="gal-controls-pill" class="gal-controls-pill hidden">
+              <button id="btn-gal-play" class="gal-play-btn" title="播放 / 暂停 (Space)">▶</button>
+              <span id="gal-cur-time" class="gal-time">00:00</span>
+              <input id="gal-seek" class="gal-seek" type="range" min="0" max="100" step="0.1" value="0" />
+              <span id="gal-dur-time" class="gal-time">00:00</span>
+              <button id="btn-gal-speed" class="gal-pill-btn" title="切换播放倍速">1x</button>
+              <button id="btn-gal-loop" class="gal-pill-btn active" title="循环播放">🔁</button>
+            </div>
+          </div>
+
+          <div id="splitter-gallery" class="splitter-h" title="上下拖动调整底部胶片缩略图高度（双击重置）"></div>
+
+          <div id="gallery-filmstrip-bar" class="gallery-filmstrip-bar">
+            <div id="gallery-filmstrip" class="gallery-filmstrip"></div>
+            <div class="gal-quick-actions">
+              <button id="btn-gal-act-move" class="gal-act-btn" title="移动当前素材 (M)">
+                <span>📁</span><span>移动</span>
+              </button>
+              <button id="btn-gal-act-rename" class="gal-act-btn" title="重命名">
+                <span>✏</span><span>改名</span>
+              </button>
+              <button id="btn-gal-act-delete" class="gal-act-btn danger" title="移入回收站 (Del)">
+                <span>🗑</span><span>删除</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <div id="splitter-right" class="splitter-v" title="左右拖动调整右侧播放窗口宽度（双击重置）"></div>
+
+      <!-- Right Inspector Pane -->
+      <aside class="inspector">
+        <div id="inspector-empty" class="inspector-empty">
+          <div class="empty-icon">👆</div>
+          <p>点击任意视频或图片进行快速预览、打分、贴标签和整理</p>
+          <div class="shortcut-tips">
+            <div><kbd>Space</kbd> 大屏速览 / 播放暂停</div>
+            <div><kbd>←</kbd> <kbd>→</kbd> / <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 切换素材</div>
+            <div><kbd>1</kbd>-<kbd>5</kbd> 快速评分 (<kbd>0</kbd>清除)</div>
+            <div><kbd>F</kbd> 收藏 &nbsp; <kbd>M</kbd> 移动 &nbsp; <kbd>Del</kbd> 回收站</div>
+            <div>拖动左右/上下分隔条可自由调节播放窗口大小</div>
+          </div>
+        </div>
+
+        <div id="inspector-body" class="inspector-body hidden">
+          <!-- Preview Player -->
+          <div id="preview-stage" class="preview-stage">
+            <div id="insp-media-viewport" class="media-viewport">
+              <video id="insp-video" class="preview-media hidden" controls playsinline preload="metadata"></video>
+              <img id="insp-image" class="preview-media hidden" alt="preview" />
+            </div>
+            <div class="preview-overlay-btns">
+              <button id="btn-open-lightbox-win" class="preview-expand-btn" title="独立可调窗口播放">🗗 独立窗口</button>
+              <button id="btn-open-lightbox" class="preview-expand-btn" title="全屏快速审片 (Space)">⤢ 大屏速览</button>
+            </div>
+          </div>
+
+          <div id="splitter-preview" class="splitter-h" title="上下拖动调整播放画面高度（双击重置）"></div>
+
+          <div id="insp-player-bar" class="player-bar hidden">
+            <div class="player-bar-row">
+              <div class="speed-group">
+                <span>倍速:</span>
+                <button class="speed-btn" data-speed="0.5">0.5x</button>
+                <button class="speed-btn active" data-speed="1">1x</button>
+                <button class="speed-btn" data-speed="1.5">1.5x</button>
+                <button class="speed-btn" data-speed="2">2x</button>
+                <button class="speed-btn" data-speed="3">3x</button>
+              </div>
+              <label class="checkbox-inline">
+                <input type="checkbox" id="chk-insp-loop" checked />
+                <span>循环</span>
+              </label>
+            </div>
+            <div class="player-bar-row">
+              <div class="size-controls">
+                <span>画面:</span>
+                <button id="btn-insp-fit" class="mini-btn" title="切换 适应/铺满">适应</button>
+                <input id="insp-zoom-slider" class="zoom-slider" type="range" min="50" max="250" step="5" value="100" title="缩放视频画面大小" />
+                <button id="btn-insp-zoom-reset" class="mini-btn zoom-val" title="点击重置为 100%">100%</button>
+              </div>
+              <div class="preset-group" title="快速调节右侧播放窗口尺寸">
+                <button class="mini-btn preset-btn" data-preset="sm">小</button>
+                <button class="mini-btn preset-btn" data-preset="md">中</button>
+                <button class="mini-btn preset-btn" data-preset="lg">大</button>
+                <button class="mini-btn preset-btn" data-preset="xl">超大</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="insp-scroll">
+            <!-- Title & Rename (with Finder-style mini thumb in Gallery mode) -->
+            <div class="insp-block">
+              <div class="insp-header-flex">
+                <img id="insp-mini-thumb" class="insp-mini-thumb hidden" alt="" />
+                <div style="flex:1;min-width:0">
+                  <div class="insp-filename-row">
+                    <div id="insp-title" class="insp-title"></div>
+                    <button id="btn-insp-rename" class="mini-btn" title="重命名">改名</button>
+                  </div>
+                  <div id="insp-subinfo" class="insp-subinfo"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Marking: Rating, Favorite, Color -->
+            <div class="insp-block">
+              <div class="block-label">快速标记 <span id="insp-multi-badge" class="badge hidden">批量编辑中</span></div>
+              <div class="mark-row">
+                <div id="insp-stars" class="star-picker"></div>
+                <button id="btn-insp-fav" class="fav-btn" title="收藏 (F)">☆ 收藏</button>
+              </div>
+              <div id="insp-colors" class="color-picker">
+                <button class="color-chip" data-color="" title="无颜色">无</button>
+                <button class="color-chip c-red" data-color="red" title="红色：待删/废片"></button>
+                <button class="color-chip c-orange" data-color="orange" title="橙色：待修改"></button>
+                <button class="color-chip c-yellow" data-color="yellow" title="黄色：待定"></button>
+                <button class="color-chip c-green" data-color="green" title="绿色：精选可用"></button>
+                <button class="color-chip c-blue" data-color="blue" title="蓝色：已使用"></button>
+                <button class="color-chip c-purple" data-color="purple" title="紫色：重点素材"></button>
+              </div>
+            </div>
+
+            <!-- Tags -->
+            <div class="insp-block">
+              <div class="block-label">归类标签</div>
+              <div id="insp-tags" class="insp-tags"></div>
+              <div class="inline-add-tag">
+                <input id="insp-new-tag-input" type="text" placeholder="输入新标签按回车..." />
+                <button id="btn-insp-add-tag" class="mini-btn">添加</button>
+              </div>
+            </div>
+
+            <!-- Notes -->
+            <div class="insp-block">
+              <div class="block-label">素材备注</div>
+              <textarea id="insp-notes" rows="3" placeholder="记录镜头内容、机位、使用计划..."></textarea>
+              <div class="notes-actions">
+                <span id="notes-status" class="muted"></span>
+                <button id="btn-save-notes" class="mini-btn">保存备注</button>
+              </div>
+            </div>
+
+            <!-- Actions -->
+            <div class="insp-block">
+              <div class="block-label">文件操作</div>
+              <div class="action-grid">
+                <button id="btn-insp-move" class="btn btn-sm btn-secondary">📁 移动到...</button>
+                <button id="btn-insp-copy" class="btn btn-sm btn-secondary">📋 复制到...</button>
+                <button id="btn-insp-reveal" class="btn btn-sm btn-secondary">📂 打开位置</button>
+                <button id="btn-insp-delete" class="btn btn-sm btn-danger">🗑 移入回收站</button>
+              </div>
+            </div>
+
+            <!-- Tech Metadata -->
+            <div class="insp-block">
+              <div class="block-label">文件属性</div>
+              <dl id="insp-meta-dl" class="meta-dl"></dl>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Fast Review Lightbox Modal (Maximized or Resizable Floating Window) -->
+  <div id="lightbox" class="lightbox hidden">
+    <div id="lb-window" class="lb-window maximized">
+      <!-- Window Edge/Corner Resize Handles -->
+      <div class="lb-resize-handle n" data-dir="n"></div>
+      <div class="lb-resize-handle s" data-dir="s"></div>
+      <div class="lb-resize-handle e" data-dir="e"></div>
+      <div class="lb-resize-handle w" data-dir="w"></div>
+      <div class="lb-resize-handle nw" data-dir="nw"></div>
+      <div class="lb-resize-handle ne" data-dir="ne"></div>
+      <div class="lb-resize-handle sw" data-dir="sw"></div>
+      <div class="lb-resize-handle se" data-dir="se"></div>
+
+      <div id="lb-topbar" class="lb-topbar">
+        <div class="lb-title-wrap">
+          <span id="lb-index" class="lb-index">1 / 12</span>
+          <span id="lb-title" class="lb-title"></span>
+          <span id="lb-specs" class="lb-specs"></span>
+        </div>
+        <div class="lb-top-actions">
+          <div class="lb-zoom-bar">
+            <button id="btn-lb-fit-mode" class="mini-btn" title="切换 适应窗口 / 铺满 / 原始1:1">适应窗口</button>
+            <button id="btn-lb-zoom-out" class="mini-btn" title="缩小画面 (-)">－</button>
+            <input id="lb-zoom-slider" class="zoom-slider" type="range" min="30" max="300" step="5" value="100" title="自由调节视频画面大小" />
+            <button id="btn-lb-zoom-in" class="mini-btn" title="放大画面 (+)">＋</button>
+            <button id="btn-lb-zoom-reset" class="mini-btn zoom-val" title="点击重置为 100%">100%</button>
+          </div>
+          <button id="btn-lb-win-mode" class="mini-btn" title="切换 全屏铺满 / 可拖拽自由窗口">🗗 自由窗口</button>
+          <button id="btn-lb-close" class="icon-btn" title="关闭 (Esc)">✕</button>
+        </div>
+      </div>
+
+      <div id="lb-stage" class="lb-stage">
+        <button id="btn-lb-prev" class="lb-nav lb-prev" title="上一个 (← / A)">‹</button>
+        <div id="lb-media-viewport" class="lb-media-viewport">
+          <video id="lb-video" class="lb-media hidden" controls playsinline></video>
+          <img id="lb-image" class="lb-media hidden" alt="lightbox preview" />
+        </div>
+        <button id="btn-lb-next" class="lb-nav lb-next" title="下一个 (→ / D)">›</button>
+        <div id="lb-marks-overlay" class="lb-marks-overlay"></div>
+      </div>
+
+      <div class="lb-bottombar">
+        <div class="lb-controls-left">
+          <div class="speed-group" id="lb-speeds">
+            <button class="speed-btn" data-speed="0.5">0.5x</button>
+            <button class="speed-btn active" data-speed="1">1x</button>
+            <button class="speed-btn" data-speed="1.5">1.5x</button>
+            <button class="speed-btn" data-speed="2">2x</button>
+            <button class="speed-btn" data-speed="3">3x</button>
+          </div>
+          <div id="lb-stars" class="star-picker"></div>
+          <button id="btn-lb-fav" class="fav-btn">☆ 收藏</button>
+          <div id="lb-colors" class="color-picker compact">
+            <button class="color-chip" data-color="" title="无颜色标记">无</button>
+            <button class="color-chip c-red" data-color="red" title="红色：待删/废片"></button>
+            <button class="color-chip c-orange" data-color="orange" title="橙色：待修改"></button>
+            <button class="color-chip c-yellow" data-color="yellow" title="黄色：待定"></button>
+            <button class="color-chip c-green" data-color="green" title="绿色：精选可用"></button>
+            <button class="color-chip c-blue" data-color="blue" title="蓝色：已使用"></button>
+            <button class="color-chip c-purple" data-color="purple" title="紫色：重点素材"></button>
+          </div>
+          <button id="btn-lb-clear-marks" class="mini-btn" title="清除当前素材的全部标记（评分/收藏/颜色/标签）">无标</button>
+        </div>
+        <div class="lb-controls-right">
+          <div id="lb-quick-tags" class="lb-quick-tags"></div>
+          <button id="btn-lb-move" class="btn btn-sm btn-secondary">📁 移动 (M)</button>
+          <button id="btn-lb-delete" class="btn btn-sm btn-danger">🗑 回收站 (Del)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Generic Modal Backdrop -->
+  <div id="modal-backdrop" class="modal-backdrop hidden">
+    <div id="modal-dialog" class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="modal-title"></h3>
+        <button id="btn-modal-close" class="icon-btn">✕</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+      <div id="modal-footer" class="modal-footer"></div>
+    </div>
+  </div>
+
+  <!-- Context Menu -->
+  <div id="context-menu" class="context-menu hidden"></div>
+
+  <!-- Toast Notifications -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
